@@ -1,17 +1,2 @@
-# Dipendenze dirette di HireMate (Python 3.14)
-# Installare con: pip install -r requirements.txt
-
-fastapi==0.163.1
-uvicorn==0.54.0
-pydantic==2.14.3
-python-dotenv==1.2.4
-openai==3.52.0
-google-genai==3.4.0
-httpx==0.28.1
-python-multipart==0.0.34
-pypdf==7.1.1
-
-# Collega 1: Database Supabase (servizio reale), bcrypt per i PIN, PyJWT per i token JWT brevi
-supabase==2.34.1
-bcrypt==5.0.0
-PyJWT==2.15.1
+# Collega 2: Sintesi vocale Azure Speech + visemi
+azure-cognitiveservices-speech==1.43.0

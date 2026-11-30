@@ -1,0 +1,3 @@
+python test_enorme.py
+python test_hardening_input.py
+python test_turns_tts.py
