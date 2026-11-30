@@ -21,7 +21,8 @@ CREATE INDEX idx_users_nickname ON users(nickname);
 
 CREATE TABLE sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    -- nullabile: le sessioni possono essere anonime (nessun utente autenticato)
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
     corso TEXT NOT NULL,
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at TIMESTAMPTZ,

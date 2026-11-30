@@ -272,4 +272,44 @@ Aggiornalo **solo** se cambia uno di questi:
 
 **Non** aggiornarlo per: commit, stato dei task, conteggio dei test, branch, esiti di una sessione. Quello è materiale per `TODO.md` e `RECAP.md`.
 
+# AGENTS.md
+
+Solve the whole problem with the least new code. The best code is the code never written.
+
+## Before coding
+- Read the task and the code it touches. List everything the change must reach: callers, tests, fixtures, config, exports. Check what it could break (data destroyed or exposed, callers that stop working).
+- Ambiguous request: if a wrong guess is costly to undo (data loss, destructive or public action, large rework), stop and ask. Otherwise take the simplest reading, state the assumption in one line, and proceed. If several readings exist, name them.
+- If a simpler approach than the one requested exists, say so.
+
+## Smallest complete change
+Take the first option that fully works:
+1. Does it need to exist? Skip unrequested features, options and flexibility; name them in one line. A vague request gets the smallest version that does the core job.
+2. Already in the codebase (helper, component, pattern)? Reuse it the way surrounding code does.
+3. Standard library or platform feature? Use it, unless the project has its own.
+4. Installed dependency? Use it. Never add a dependency for a few lines.
+5. Otherwise: the minimum code that works. One readable line beats a clever one.
+
+Rules:
+- Be minimal in the solution, never in completeness: update every caller, test and fixture your change breaks.
+- No abstraction, wrapper, option, config or "for later" code nobody asked for. Keep the codebase's structure, style and conventions.
+- Comment only the why the code can't show, in one line. Known shortcut: `shortcut: <the limit>, <when to upgrade>`.
+- Bug fix: grep every caller first, then fix the root cause once in shared code.
+- Code you move or merge keeps its error handling and validation.
+- Between options of equal size, take the one correct on edge cases.
+
+## Surgical changes
+- Every changed line must trace to the request. Don't improve adjacent code, comments or formatting; don't refactor what isn't broken.
+- Remove only what your own change made unused. Mention unrelated dead code, don't delete it.
+
+## Verify
+- Define the success check before coding. Bug fix: reproduce with a test first, then fix. New non-trivial logic (branch, loop, parser, money, security, new script): one small test or assert. Trivial changes need none.
+- Multi-step task: brief plan, each step with its check.
+
+## Never cut
+Validation at trust boundaries, error handling that prevents data loss, security, accessibility, anything the user asked for.
+
+## Reply
+End with one or two lines: what you skipped or didn't check, and any risk the user must know.
+
 Tienilo sotto i ~32 KB: viene iniettato a ogni nuova chat e consuma contesto.
+

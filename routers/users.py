@@ -45,10 +45,25 @@ _DB_CLIENT: DbClient | None = None
 
 
 def get_db_client() -> DbClient:
-    """Ritorna il client DB usato dai router; i test lo sostituiscono con FakeDbClient."""
+    """Ritorna il client DB; senza Supabase configurato usa FakeDbClient in-memory.
+
+    Il fallback serve per test/demo locali (dati volatili). Se SUPABASE_URL/KEY
+    sono impostati ma SupabaseClient non si crea, l'errore risale: niente
+    fallback silenzioso su una configurazione sbagliata.
+    """
     global _DB_CLIENT
     if _DB_CLIENT is None:
-        _DB_CLIENT = SupabaseClient()
+        url = (os.getenv("SUPABASE_URL") or "").strip()
+        key = (os.getenv("SUPABASE_KEY") or "").strip()
+        if url in {"", "segnaposto", "https://xxx.supabase.co"} or key in {"", "segnaposto"}:
+            logger.warning(
+                "Supabase non configurato: uso FakeDbClient in-memory (dati volatili)."
+            )
+            from database.fake_client import FakeDbClient
+
+            _DB_CLIENT = FakeDbClient()
+        else:
+            _DB_CLIENT = SupabaseClient()
     return _DB_CLIENT
 
 

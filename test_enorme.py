@@ -852,7 +852,15 @@ async def main() -> int:
 
     async def test_api_start():
         mock = AsyncMock(return_value="Domanda API")
-        with patch("routers.sessions.genera_domanda", new=mock):
+        with (
+            patch("routers.sessions.genera_domanda", new=mock),
+            # Offline garantito: anche se il .env locale ha le chiavi Azure,
+            # questi test non devono chiamare il TTS reale.
+            patch(
+                "routers.sessions.genera_audio",
+                new=AsyncMock(return_value=(None, [])),
+            ),
+        ):
             prima = client.post("/api/session/start", json={
                 "corso": "SOC Analyst",
                 "profilo_soft_skill": PROFILO,

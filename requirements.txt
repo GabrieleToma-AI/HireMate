@@ -15,3 +15,6 @@ pypdf==7.1.1
 supabase==2.34.1
 bcrypt==5.0.0
 PyJWT==2.15.1
+
+# Collega 2: sintesi vocale Azure (opzionale: senza chiavi il colloquio resta senza audio)
+azure-cognitiveservices-speech==1.43.0

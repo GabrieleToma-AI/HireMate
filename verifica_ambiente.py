@@ -1,0 +1,208 @@
+"""Verifica rapida dell'ambiente HireMate (nessun costo LLM, nessun server).
+
+Controlla il `.env` e la raggiungibilità reale dei servizi:
+1. chiavi LLM presenti;
+2. Azure Speech: la chiave/regione producono un token valido? (endpoint ufficiale,
+   nessun costo e nessuna sintesi);
+3. Supabase: URL + chiave, tipo di chiave (service/secret vs publishable/anon)
+   e presenza delle 4 tabelle (`users`, `sessions`, `turns`, `fears_history`);
+4. `JWT_SECRET` per i token dell'app.
+
+Uso
+---
+    python verifica_ambiente.py
+
+Uscita: 0 = tutto ok, 1 = problemi trovati, 2 = `.env` mancante.
+
+Nota: non stampa mai i valori delle chiavi.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+BASE_DIR = Path(__file__).resolve().parent
+SEGNAPOSTO = {"", "segnaposto", "https://xxx.supabase.co", "inserisci_la_tua_chiave_azure"}
+
+TABELLE = ("users", "sessions", "turns", "fears_history")
+
+
+def valore(nome: str) -> str:
+    return (os.getenv(nome) or "").strip()
+
+
+def tipo_chiave_supabase(chiave: str) -> tuple[str, bool]:
+    """Restituisce (descrizione, va_bene_per_backend)."""
+    if chiave.startswith("sb_secret_"):
+        return "secret key (ok per backend)", True
+    if chiave.startswith("sb_publishable_"):
+        return "publishable key (NON va bene: serve la secret/service key)", False
+    parti = chiave.split(".")
+    if len(parti) == 3:
+        try:
+            payload = parti[1] + "=" * (-len(parti[1]) % 4)
+            dati = json.loads(base64.urlsafe_b64decode(payload))
+            ruolo = dati.get("role")
+            ok = ruolo == "service_role"
+            descrizione = f"JWT con role={ruolo}"
+            if not ok:
+                descrizione += " (serve service_role)"
+            return descrizione, ok
+        except Exception:
+            return "JWT (payload non leggibile)", False
+    return "formato sconosciuto", False
+
+
+def controlla_llm() -> int:
+    print("=== LLM ===")
+    if valore("GEMINI_API_KEY") or valore("DEEPSEEK_API_KEY"):
+        print("  ✅ chiave LLM presente")
+        return 0
+    print("  ❌ manca GEMINI_API_KEY (o DEEPSEEK_API_KEY) nel .env")
+    return 1
+
+
+def controlla_azure() -> int:
+    print("\n=== AZURE SPEECH (TTS) ===")
+    chiave = valore("AZURE_SPEECH_KEY")
+    regione = valore("AZURE_SPEECH_REGION")
+    voce = valore("AZURE_SPEECH_VOICE") or "it-IT-IsabellaNeural"
+
+    problemi = 0
+    if chiave in SEGNAPOSTO or chiave.startswith("inserisci"):
+        print("  ❌ AZURE_SPEECH_KEY mancante o segnaposto")
+        problemi += 1
+    if not regione or regione in SEGNAPOSTO:
+        print("  ❌ AZURE_SPEECH_REGION mancante")
+        problemi += 1
+    print(f"  regione: {regione or '-'} | voce: {voce} | lunghezza chiave: {len(chiave)}")
+    if problemi:
+        return problemi
+
+    url = f"https://{regione}.api.cognitive.microsoft.com/sts/v1.0/issueToken"
+    try:
+        risposta = httpx.post(url, headers={"Ocp-Apim-Subscription-Key": chiave}, timeout=15)
+        if risposta.status_code == 200:
+            print("  ✅ chiave Azure Speech valida (token ottenuto, nessuna sintesi fatta)")
+            return 0
+        print(f"  ❌ Azure Speech ha risposto {risposta.status_code}: chiave non valida")
+        if risposta.status_code == 401:
+            print(
+                "     Verifica di aver preso la KEY della risorsa **Speech** nel portale\n"
+                "     (Keys and Endpoint) e che REGION sia la sua Location."
+            )
+        else:
+            print(f"     dettaglio: {risposta.text[:180]}")
+        return 1
+    except httpx.HTTPError as errore:
+        print(f"  ❌ errore di rete verso Azure: {type(errore).__name__}: {errore}")
+        return 1
+
+
+def controlla_supabase() -> int:
+    print("\n=== SUPABASE (DB) ===")
+    url = valore("SUPABASE_URL").rstrip("/")
+    chiave = valore("SUPABASE_KEY")
+
+    problemi = 0
+    if not url or url in SEGNAPOSTO:
+        print("  ❌ SUPABASE_URL mancante")
+        problemi += 1
+    elif not url.startswith("https://"):
+        print(f"  ❌ SUPABASE_URL inattesa: {url[:30]}...")
+        problemi += 1
+    if not chiave or chiave in SEGNAPOSTO:
+        print("  ❌ SUPABASE_KEY mancante")
+        problemi += 1
+    if problemi:
+        return problemi
+
+    descrizione, chiave_ok = tipo_chiave_supabase(chiave)
+    print(f"  chiave: {descrizione}")
+    if not chiave_ok:
+        print(
+            "  ⚠️  il backend deve usare la chiave **secret** (Supabase → Project Settings\n"
+            "      → API keys): `sb_secret_...` oppure la vecchia `service_role`."
+        )
+        problemi += 1
+
+    intestazioni = {"apikey": chiave, "Authorization": f"Bearer {chiave}"}
+    tabelle_mancanti: list[str] = []
+    for tabella in TABELLE:
+        try:
+            risposta = httpx.get(
+                f"{url}/rest/v1/{tabella}?select=*&limit=1",
+                headers=intestazioni,
+                timeout=15,
+            )
+            if risposta.status_code == 200:
+                print(f"  ✅ tabella {tabella}")
+            elif risposta.status_code == 404 and "PGRST205" in risposta.text:
+                print(f"  ❌ tabella {tabella} non esiste")
+                tabelle_mancanti.append(tabella)
+            elif risposta.status_code in (401, 403):
+                print(f"  ❌ tabella {tabella}: permesso negato ({risposta.status_code})")
+                problemi += 1
+            else:
+                print(f"  ❌ tabella {tabella}: HTTP {risposta.status_code} {risposta.text[:120]}")
+                problemi += 1
+        except httpx.HTTPError as errore:
+            print(f"  ❌ tabella {tabella}: errore di rete {type(errore).__name__}")
+            problemi += 1
+
+    if tabelle_mancanti:
+        print(
+            "\n  → Lo schema non è applicato: apri Supabase → SQL Editor → incolla ed\n"
+            "    esegui il contenuto di `database/schema.sql` (una volta sola)."
+        )
+        problemi += len(tabelle_mancanti)
+    return problemi
+
+
+def controlla_jwt() -> int:
+    print("\n=== AUTH (JWT) ===")
+    segreto = valore("JWT_SECRET")
+    if segreto in SEGNAPOSTO:
+        print("  ❌ JWT_SECRET mancante: token firmati con il default pubblico del codice")
+        return 1
+    if len(segreto) < 32:
+        print(f"  ⚠️  JWT_SECRET corto ({len(segreto)} caratteri): consigliati almeno 32")
+        return 0
+    print("  ✅ JWT_SECRET impostato")
+    return 0
+
+
+def main() -> int:
+    percorso = BASE_DIR / ".env"
+    if not percorso.exists():
+        print(f"❌ .env non trovato in {BASE_DIR}")
+        return 2
+    load_dotenv(percorso)
+
+    print(f"Verifica ambiente HireMate — {BASE_DIR}\n")
+    problemi = 0
+    problemi += controlla_llm()
+    problemi += controlla_azure()
+    problemi += controlla_supabase()
+    problemi += controlla_jwt()
+
+    print("\n" + "=" * 66)
+    if problemi:
+        print(f"❌ {problemi} problema/i da correggere (dettagli sopra).")
+        print("   Poi rilancia `python verifica_ambiente.py`.")
+        return 1
+    print("✅ Ambiente pronto: puoi lanciare `python test_generale_con_api.py`")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

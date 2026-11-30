@@ -1,33 +1,53 @@
 import json
 import logging
+import os
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
-# Importiamo gli agenti e le eccezioni
 from agenti.interviewer import genera_domanda
-from agenti.reporter import genera_report_finale
 from agenti.llm import LLMError
+from agenti.reporter import genera_report_finale
+from agenti.tts import genera_audio
 from corsi import CorsoNonValidoError, get_dettagli_corso
+from database.client import DbClient
+from database.fake_client import FakeDbClient
+from database.supabase_client import SupabaseClient
 from profilo import PAURE_DISPONIBILI, STILI_GESTIONE_PROBLEMI, TIMORI_CRITICI
 
 logger = logging.getLogger(__name__)
 
-# 1. INIZIALIZZAZIONE DEL ROUTER
-# Questa riga DEVE stare prima di usare @router.post
 router = APIRouter()
 
-# Numero indicativo di domande: il colloquio si chiude quando il Reporter
-# ha abbastanza informazioni, non con un rifiuto brusco a tempo.
 DOMANDE_PER_COLLOQUIO = 6
 
-# Limiti di input: proteggono quota e latenza da payload abnormi.
-# Il CV viaggia come JSON nel payload, quindi il limite e' sui byte serializzati.
 MAX_TRASCRIZIONE = 2000
 MAX_DOMANDA = 500
 MAX_CV_JSON = 4096
+
+_SESSION_DB_CLIENT: DbClient | None = None
+_SEGNAPOSTO_DB = {"", "segnaposto", "https://xxx.supabase.co"}
+
+
+def get_session_db() -> DbClient:
+    """Restituisce SupabaseClient se configurato, altrimenti FakeDbClient in-memory."""
+    global _SESSION_DB_CLIENT
+    if _SESSION_DB_CLIENT is not None:
+        return _SESSION_DB_CLIENT
+
+    url = (os.getenv("SUPABASE_URL") or "").strip()
+    key = (os.getenv("SUPABASE_KEY") or "").strip()
+    if url not in _SEGNAPOSTO_DB and key not in _SEGNAPOSTO_DB:
+        try:
+            _SESSION_DB_CLIENT = SupabaseClient()
+            return _SESSION_DB_CLIENT
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Supabase non disponibile, attivo fallback in-memory: %s", exc)
+
+    _SESSION_DB_CLIENT = FakeDbClient()
+    return _SESSION_DB_CLIENT
 
 
 def valida_cv_json(valore: dict | None) -> dict | None:
@@ -42,12 +62,12 @@ def valida_cv_json(valore: dict | None) -> dict | None:
     return valore
 
 
-# Un solo tipo riusabile: il limite vale per /start e per /turn.
 CvJson = Annotated[dict | None, AfterValidator(valida_cv_json)]
 
 # ==========================================
 # MODELLI PYDANTIC (I "Contratti" dei dati)
 # ==========================================
+
 
 class ProfiloSoftSkill(BaseModel):
     ansia_principale: str
@@ -75,14 +95,17 @@ class ProfiloSoftSkill(BaseModel):
             raise ValueError(f"Timore non valido: '{valore}'")
         return valore
 
+
 class Valutazione(BaseModel):
     chiarezza: float = Field(ge=0, le=10)
     struttura_star: float = Field(ge=0, le=10)
     esempi_concreti: float = Field(ge=0, le=10)
 
+
 class ValutazioneCompleta(Valutazione):
     suggerimento: str = ""
     better_answer: str = ""
+
 
 class SessionStartRequest(BaseModel):
     corso: str
@@ -92,9 +115,9 @@ class SessionStartRequest(BaseModel):
     @field_validator("corso")
     @classmethod
     def corso_valido(cls, valore: str) -> str:
-        # CorsoNonValidoError e' un ValueError: Pydantic risponde 422
         get_dettagli_corso(valore)
         return valore
+
 
 class SessionStartResponse(BaseModel):
     sessionId: str
@@ -104,13 +127,12 @@ class SessionStartResponse(BaseModel):
     visemes: list = Field(default_factory=list)
     gesture: str = "explain"
 
+
 class EndSessionRequest(BaseModel):
-    # Opzionale in transizione: quando il DB sara' pronto, /end leggera' tutto da sessionId.
     sessionId: str | None = None
     corso: str
     profilo_soft_skill: ProfiloSoftSkill
-    valutazioni: list[Valutazione] = Field(min_length=1)
-    # Temporaneo: quando Supabase sara' pronto, il report precedente arrivera' dal DB.
+    valutazioni: list[Valutazione] = Field(default_factory=list)
     report_precedente: dict | None = None
 
     @field_validator("corso")
@@ -119,16 +141,17 @@ class EndSessionRequest(BaseModel):
         get_dettagli_corso(valore)
         return valore
 
+
 class EndSessionResponse(BaseModel):
     report: dict
 
-# Contratto per Collega 2: l'endpoint POST /api/session/turn usera' questi modelli.
+
 class Turno(BaseModel):
     domanda: str = Field(max_length=MAX_DOMANDA)
     trascrizione: str = Field(max_length=MAX_TRASCRIZIONE)
 
+
 class TurnRequest(BaseModel):
-    # Opzionale in transizione: senza DB la cronologia viaggia ancora nel payload.
     sessionId: str | None = None
     corso: str
     profilo_soft_skill: ProfiloSoftSkill
@@ -136,13 +159,13 @@ class TurnRequest(BaseModel):
     domanda: str = Field(max_length=MAX_DOMANDA)
     trascrizione: str = Field(max_length=MAX_TRASCRIZIONE)
     cronologia: list[Turno] = Field(default_factory=list)
-    # Collega 2: passare [t.model_dump() for t in request.cronologia] a genera_domanda.
 
     @field_validator("corso")
     @classmethod
     def corso_valido(cls, valore: str) -> str:
         get_dettagli_corso(valore)
         return valore
+
 
 class TurnResponse(BaseModel):
     turnId: str
@@ -153,29 +176,41 @@ class TurnResponse(BaseModel):
     visemes: list = Field(default_factory=list)
     gesture: str = "explain"
 
+
 # ==========================================
 # ENDPOINT API
 # ==========================================
 
+
 @router.post("/start", response_model=SessionStartResponse)
 async def start_session(request: SessionStartRequest):
-    """
-    Avvia una nuova sessione e genera la prima domanda.
-    """
+    """Avvia una nuova sessione, genera la prima domanda e il relativo audio/visemi."""
     try:
         domanda = await genera_domanda(
             corso=request.corso,
             profilo_soft_skill=request.profilo_soft_skill.model_dump(),
-            cv_json=request.cv_json
+            cv_json=request.cv_json,
+        )
+
+        # Sessione persistita subito: /turn ha una FK su sessions(id) e /end
+        # legge i turni dal DB. user_id resta None per le sessioni anonime.
+        session_id = str(uuid4())
+        get_session_db().create_session({"id": session_id, "corso": request.corso})
+
+        turn_id = f"turn-{uuid4().hex}"
+        audio_url, visemes = await genera_audio(
+            domanda,
+            session_id=session_id,
+            turn_id=turn_id,
         )
 
         return SessionStartResponse(
-            sessionId=uuid4().hex,
-            turnId=f"turn-{uuid4().hex}",
+            sessionId=session_id,
+            turnId=turn_id,
             questionText=domanda,
-            audioUrl=None,
-            visemes=[],
-            gesture="explain"
+            audioUrl=audio_url,
+            visemes=visemes,
+            gesture="explain",
         )
 
     except CorsoNonValidoError as e:
@@ -190,18 +225,43 @@ async def start_session(request: SessionStartRequest):
 
 @router.post("/end", response_model=EndSessionResponse)
 async def end_session(request: EndSessionRequest):
-    """
-    Chiude la sessione e restituisce il report finale gamificato.
-    """
+    """Chiude la sessione aggregando i voti salvati sul server e calcola il report finale."""
     try:
+        valutazioni_effettive: list[dict] = []
+
+        # Fonte di verità lato server: legge i turni persistiti per sessionId
+        if request.sessionId:
+            turni_salvati = get_session_db().get_turns(request.sessionId)
+            valutazioni_effettive = [
+                {
+                    "chiarezza": t["chiarezza"],
+                    "struttura_star": t["struttura_star"],
+                    "esempi_concreti": t["esempi_concreti"],
+                }
+                for t in turni_salvati
+                if "chiarezza" in t and "struttura_star" in t and "esempi_concreti" in t
+            ]
+
+        # Fallback di transizione solo se sul server non ci sono turni salvati
+        if not valutazioni_effettive:
+            valutazioni_effettive = [v.model_dump() for v in request.valutazioni]
+
+        if not valutazioni_effettive:
+            raise HTTPException(
+                status_code=422,
+                detail="Nessuna valutazione disponibile per chiudere la sessione.",
+            )
+
         report = await genera_report_finale(
             corso=request.corso,
             profilo_soft_skill=request.profilo_soft_skill.model_dump(),
-            valutazioni=[v.model_dump() for v in request.valutazioni],
-            report_precedente=request.report_precedente
+            valutazioni=valutazioni_effettive,
+            report_precedente=request.report_precedente,
         )
         return EndSessionResponse(report=report)
 
+    except HTTPException:
+        raise
     except CorsoNonValidoError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except LLMError as e:
