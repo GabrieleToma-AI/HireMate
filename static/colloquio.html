@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HireMate — Colloquio di prova</title>
+<style>
+  :root { color-scheme: light dark; --sfondo:#f4f5fb; --carta:#fff; --testo:#1c1d2b; --tenue:#5d6078; --accento:#4f46e5; --bordo:#dcdef0; }
+  @media (prefers-color-scheme: dark) { :root { --sfondo:#12131c; --carta:#1c1e2b; --testo:#eceefa; --tenue:#a3a7c2; --accento:#818cf8; --bordo:#32354a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--sfondo); color:var(--testo); }
+  main { max-width:720px; margin:auto; padding:24px 16px 48px; }
+  h1 { margin:0; } h2 { font-size:1.1rem; margin-top:0; }
+  .tenue { color:var(--tenue); }
+  .carta { background:var(--carta); border:1px solid var(--bordo); border-radius:14px; padding:18px; margin-top:16px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  select, input, textarea { width:100%; padding:10px; font:inherit; color:inherit; background:var(--sfondo); border:1px solid var(--bordo); border-radius:8px; }
+  button { margin-top:14px; padding:11px 20px; font:inherit; font-weight:600; border:0; border-radius:8px; background:var(--accento); color:var(--carta); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .bolla { padding:12px 16px; border-radius:14px; margin-top:12px; white-space:pre-wrap; }
+  .hr { background:var(--carta); border:1px solid var(--bordo); margin-right:40px; }
+  .tu { background:var(--accento); color:var(--carta); margin-left:40px; }
+  .voto { display:grid; grid-template-columns:150px 1fr 48px; gap:10px; align-items:center; margin:6px 0; }
+  progress { width:100%; accent-color:var(--accento); }
+  .punteggio { font-size:3rem; font-weight:700; margin:0; }
+  #stato { margin-top:14px; font-weight:600; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HireMate</h1>
+  <p class="tenue">Colloquio di prova: solo testo, backend reale. Ogni risposta consuma quota LLM.</p>
+
+  <form id="avvio" class="carta">
+    <label for="corso">Corso</label><select id="corso"></select>
+    <label for="ansia_principale">Cosa ti spaventa di più all'idea di fare un colloquio?</label><select id="ansia_principale"></select>
+    <label for="stile_gestione_problemi">Come reagisci davanti a un problema difficile?</label><select id="stile_gestione_problemi"></select>
+    <label for="timore_critico">Se andasse male, quale sarebbe il motivo?</label><select id="timore_critico"></select>
+    <label for="cv">CV in PDF (facoltativo)</label><input id="cv" type="file" accept="application/pdf">
+    <button>Inizia il colloquio</button>
+  </form>
+
+  <section id="chat" aria-live="polite"></section>
+
+  <form id="risposta" hidden>
+    <label for="testo">La tua risposta (<span id="turno">1</span> di 6)</label>
+    <textarea id="testo" rows="5" maxlength="2000" required></textarea>
+    <button>Invia</button>
+  </form>
+
+  <button id="chiudi" hidden>Genera il report</button>
+  <p id="stato" role="status"></p>
+</main>
+
+<script>
+// shortcut: liste copiate da corsi.py e profilo.py; servirle da un endpoint se cambiano spesso
+const SCELTE = {
+  corso: ["Data Manager","Full Stack Developer","Web Solution Architect","Web e Mobile Developer","Software Developer","AWS Cloud Architect","Cloud Specialist","SOC Analyst","Cyber Threat Analyst","Cyber Security Specialist","GenAI Specialist","Data Analyst and AI Specialist","Digital Twin and 3D Specialist","Digital Strategist"],
+  ansia_principale: ["Restare senza parole","Non sembrare abbastanza preparato tecnicamente","Fare una figuraccia con il recruiter","Non saper parlare di me stesso"],
+  stile_gestione_problemi: ["Mi blocco e mi faccio prendere dal panico","Chiedo subito aiuto a un collega o a un tutor","Faccio ricerche infinite finché non trovo la soluzione","Mi prendo una pausa e ci riprovo con calma"],
+  timore_critico: ["Non ho saputo spiegare bene le mie competenze","Ero troppo in ansia e non riuscivo a concentrarmi","Non ho abbastanza esperienza tecnica per il ruolo","Non mi sono preparato abbastanza sull'azienda"],
+};
+const METRICHE = { chiarezza: "Chiarezza", struttura_star: "Struttura STAR", esempi_concreti: "Esempi concreti" };
+const $ = (id) => document.getElementById(id);
+for (const [id, voci] of Object.entries(SCELTE)) $(id).append(...voci.map((v) => new Option(v)));
+
+let base, sessionId, domanda, valutazioni = [];
+
+// textContent ovunque: i testi di utente e LLM non vengono mai interpretati come HTML
+function crea(tag, testo = "", classe = "") {
+  const el = document.createElement(tag);
+  el.textContent = testo;
+  el.className = classe;
+  return el;
+}
+function mostra(...elementi) {
+  $("chat").append(...elementi);
+  elementi.at(-1).scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function barre(voti) {
+  return Object.entries(METRICHE).map(([chiave, nome]) => {
+    const riga = crea("div", "", "voto");
+    const barra = crea("progress");
+    barra.max = 10;
+    barra.value = voti[chiave];
+    barra.setAttribute("aria-label", nome);
+    riga.append(crea("span", nome), barra, crea("strong", `${voti[chiave]}/10`));
+    return riga;
+  });
+}
+async function chiama(percorso, corpo) {
+  const file = corpo instanceof FormData;
+  const r = await fetch(percorso, { method: "POST", body: file ? corpo : JSON.stringify(corpo),
+    headers: file ? {} : { "Content-Type": "application/json" } });
+  const dati = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Errore ${r.status}: ${typeof dati.detail === "string" ? dati.detail : JSON.stringify(dati.detail ?? "")}`);
+  return dati;
+}
+async function attendi(bottone, messaggio, azione) {
+  bottone.disabled = true;
+  $("stato").textContent = messaggio;
+  try { await azione(); $("stato").textContent = ""; }
+  catch (errore) { $("stato").textContent = errore.message; }
+  finally { bottone.disabled = false; }
+}
+
+$("avvio").addEventListener("submit", (e) => {
+  e.preventDefault();
+  attendi(e.submitter, "Preparo la prima domanda…", async () => {
+    const [corso, ansia_principale, stile_gestione_problemi, timore_critico] = Object.keys(SCELTE).map((id) => $(id).value);
+    base = { corso, profilo_soft_skill: { ansia_principale, stile_gestione_problemi, timore_critico } };
+    const pdf = $("cv").files[0];
+    if (pdf) {
+      const modulo = new FormData();
+      modulo.append("file", pdf);
+      base.cv_json = (await chiama("/api/cv/parse", modulo)).cv_json;
+    }
+    const avvio = await chiama("/api/session/start", base);
+    sessionId = avvio.sessionId;
+    domanda = avvio.questionText;
+    $("avvio").hidden = true;
+    $("risposta").hidden = false;
+    mostra(crea("div", domanda, "bolla hr"));
+    $("testo").focus();
+  });
+});
+
+$("risposta").addEventListener("submit", (e) => {
+  e.preventDefault();
+  attendi(e.submitter, "Valuto la risposta…", async () => {
+    const trascrizione = $("testo").value;
+    const turno = await chiama("/api/session/turn", { ...base, sessionId, domanda: domanda.slice(0, 500), trascrizione });
+    const voti = turno.valutazione;
+    valutazioni.push(Object.fromEntries(Object.keys(METRICHE).map((k) => [k, voti[k]])));
+    const scheda = crea("div", "", "carta");
+    const dettagli = crea("details");
+    dettagli.append(crea("summary", "Vedi una risposta migliore"), crea("p", voti.better_answer));
+    scheda.append(...barre(voti), crea("p", voti.suggerimento), dettagli);
+    mostra(crea("div", trascrizione, "bolla tu"), scheda);
+    $("testo").value = "";
+    domanda = turno.prossimaDomanda;
+    if (turno.colloquio_terminato) {
+      $("risposta").hidden = true;
+      $("chiudi").hidden = false;
+    } else {
+      $("turno").textContent = valutazioni.length + 1;
+      mostra(crea("div", domanda, "bolla hr"));
+    }
+  });
+});
+
+$("chiudi").addEventListener("click", () => {
+  attendi($("chiudi"), "Preparo il report…", async () => {
+    const { report } = await chiama("/api/session/end", { ...base, sessionId, valutazioni });
+    const scheda = crea("div", "", "carta");
+    scheda.append(crea("h2", "Report finale"), crea("p", `${report.overall_current}/100`, "punteggio"),
+      ...barre(report.stats_current),
+      crea("p", `${report.paura_superata ? "🏆 Paura superata" : "💪 Paura non ancora superata"}: ${report.paura_attuale}`));
+    for (const [titolo, voci] of [["Punti di forza", report.badges], ["Da migliorare", report.improvements], ["Prossime paure", report.prossime_paure]]) {
+      if (!voci.length) continue;
+      const lista = crea("ul");
+      lista.append(...voci.map((v) => crea("li", v)));
+      scheda.append(crea("h2", titolo), lista);
+    }
+    const ancora = crea("button", "Nuovo colloquio");
+    ancora.addEventListener("click", () => location.reload());
+    scheda.append(crea("p", report.final_tip), ancora);
+    $("chiudi").hidden = true;
+    mostra(scheda);
+  });
+});
+</script>
+</body>
+</html>
