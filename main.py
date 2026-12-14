@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
-from routers import cv, sessions, turn, users  # sessions/users/turn: S3, C1, C2
+from routers import cv, sessions, transcribe, turn, users  # sessions/users/turn: S3, C1, C2
 
 app = FastAPI(
     title="HireMate GenAI API",
@@ -31,6 +31,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(sessions.router, prefix="/api/session", tags=["Session"])
 app.include_router(turn.router, prefix="/api/session", tags=["Session"])
+app.include_router(transcribe.router, prefix="/api/session", tags=["Session"])
 app.include_router(cv.router, prefix="/api/cv", tags=["CV"])
 app.include_router(users.router, prefix="/api/users", tags=["Users"])
 

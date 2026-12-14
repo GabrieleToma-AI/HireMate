@@ -31,6 +31,10 @@ class DbClient:
         """Salva una nuova sessione (user_id, corso, ...). Restituisce il record."""
         raise NotImplementedError
 
+    def get_session(self, session_id: str) -> dict | None:
+        """Restituisce la sessione con quell'id, oppure None se non esiste."""
+        raise NotImplementedError
+
     def save_turn(self, turno: dict) -> None:
         """Salva un turno della cronologia (domanda, trascrizione, voti)."""
         raise NotImplementedError
