@@ -1,11 +1,11 @@
 """Test REALE end-to-end di HireMate con i servizi veri (non fallback).
 
 Differenza con `test_generale.py`:
-- richiede **Supabase** e **Azure TTS** configurati davvero (niente in-memory,
+- richiede **Supabase** e **ElevenLabs TTS** configurati davvero (niente in-memory,
   niente audio nullo): se mancano, il test si ferma subito con codice 2;
 - avvia da solo **due** processi uvicorn sullo stesso server (prima e dopo un
   riavvio) per verificare la **persistenza reale su database**;
-- verifica l'audio vero: `audioUrl` non nullo, `visemes` non vuoti, MP3
+- verifica l'audio vero: `audioUrl` non nullo, `visemes=[]`, MP3
   scaricabile da `/static/...`;
 - verifica che `/turn` salvi i turni nel DB e che `/end` li rilegga dal DB
   anche dopo il riavvio del server.
@@ -13,9 +13,9 @@ Differenza con `test_generale.py`:
 Prerequisiti (nel `.env`, mai committare i valori reali)
 --------------------------------------------------------
 - `SUPABASE_URL`, `SUPABASE_KEY` reali (non segnaposto) e `JWT_SECRET`;
-- `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` reali (+ `AZURE_SPEECH_VOICE` opzionale);
+- `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` reali (+ `ELEVENLABS_MODEL_ID` opzionale);
 - `GEMINI_API_KEY` o `DEEPSEEK_API_KEY` per l'LLM;
-- `pip install -r requirements.txt` (include `azure-cognitiveservices-speech`).
+- `pip install -r requirements.txt`.
 
 Uso
 ---
@@ -29,7 +29,7 @@ in `sessions`, il primo `/turn` risponde 500 (FK `turns.session_id`). Questo
 test lo segnala esplicitamente: è il divario da chiudere perché il flusso reale
 sia verde. Senza credenziali reali il test NON può passare: è voluto.
 
-Consuma quota LLM e Azure: NON fa parte della CI.
+Consuma quota LLM e ElevenLabs: NON fa parte della CI.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ SEGNAPOSTO = {
     "",
     "segnaposto",
     "https://xxx.supabase.co",
-    "inserisci_la_tua_chiave_azure",
+    "inserisci_la_tua_chiave_elevenlabs",
 }
 
 esiti = {"passati": 0, "falliti": 0, "saltati": 0}
@@ -110,7 +110,7 @@ def controlla_configurazione(richiedi_audio: bool = True) -> list[str]:
     mancanti: list[str] = []
     nomi = ["SUPABASE_URL", "SUPABASE_KEY", "JWT_SECRET"]
     if richiedi_audio:
-        nomi += ["AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION"]
+        nomi += ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"]
     for nome in nomi:
         valore = valore_env(nome)
         if valore in SEGNAPOSTO or valore.startswith("inserisci"):
@@ -302,25 +302,16 @@ async def verifica_audio_reale(
             return
     verifica(
         audio_url is not None,
-        f"{contesto}: audioUrl=None -> TTS in fallback. Servono AZURE_SPEECH_KEY/"
-        "AZURE_SPEECH_REGION reali e il pacchetto azure-cognitiveservices-speech",
+        f"{contesto}: audioUrl=None -> TTS in fallback. Servono ELEVENLABS_API_KEY/"
+        "ELEVENLABS_VOICE_ID reali",
     )
     verifica(
         isinstance(audio_url, str) and audio_url.startswith("/static/"),
         f"{contesto}: audioUrl inatteso {audio_url!r}",
     )
     verifica(
-        isinstance(visemes, list) and len(visemes) > 0,
-        f"{contesto}: visemes vuoti con audio reale",
-    )
-    verifica(
-        all(
-            isinstance(v, dict)
-            and isinstance(v.get("time"), int)
-            and isinstance(v.get("visemeId"), int)
-            for v in visemes
-        ),
-        f"{contesto}: formato visemes inatteso {visemes[:3]!r}",
+        isinstance(visemes, list) and visemes == [],
+        f"{contesto}: visemes deve essere [] (ElevenLabs non produce visemi)",
     )
     risposta = await client.get(audio_url)
     verifica(risposta.status_code == 200, f"{contesto}: GET {audio_url} -> {risposta.status_code}")
@@ -568,7 +559,7 @@ async def caso_update_fear(client: httpx.AsyncClient, stato: dict) -> None:
 # ---------------------------------------------------------------------------
 def leggi_argomenti() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Test REALE E2E di HireMate con Supabase e Azure TTS veri."
+        description="Test REALE E2E di HireMate con Supabase e ElevenLabs TTS veri."
     )
     parser.add_argument("--porta", type=int, default=8010, help="porta del server di test (default 8010)")
     parser.add_argument("--timeout", type=float, default=180.0, help="timeout per richiesta (secondi)")
@@ -591,10 +582,10 @@ async def main() -> int:
     load_dotenv(BASE_DIR / ".env")
     richiedi_audio = not argomenti.senza_audio
 
-    print("🔬 TEST REALE END-TO-END (Supabase + Azure TTS + LLM veri)\n")
-    print(f"Porta di test: {argomenti.porta}   (consuma quota LLM e Azure)")
+    print("🔬 TEST REALE END-TO-END (Supabase + ElevenLabs TTS + LLM veri)\n")
+    print(f"Porta di test: {argomenti.porta}   (consuma quota LLM e ElevenLabs)")
     print(
-        "Audio Azure richiesto: "
+        "Audio ElevenLabs richiesto: "
         + ("sì" if richiedi_audio else "no (--senza-audio: audio in fallback ammesso)")
         + "\n"
     )
@@ -605,7 +596,7 @@ async def main() -> int:
         for nome in mancanti:
             print(f"   - {nome}")
         print("\n   Configura i valori reali (mai committarli) e rilancia.")
-        print("   Senza Supabase/Azure questo test non può passare: usa test_generale.py")
+        print("   Senza Supabase/ElevenLabs questo test non può passare: usa test_generale.py")
         print("   per la variante con fallback in-memory.")
         return 2
 
@@ -638,7 +629,7 @@ async def main() -> int:
 
             print("\n🎤 COLLOQUIO")
             etichetta_audio = (
-                "audio Azure reale" if richiedi_audio else "audio in fallback"
+                "audio ElevenLabs reale" if richiedi_audio else "audio in fallback"
             )
             avviata = await esegui(
                 f"/start ({etichetta_audio})",

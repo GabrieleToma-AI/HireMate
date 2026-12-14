@@ -104,6 +104,11 @@ async function attendi(bottone, messaggio, azione) {
   catch (errore) { $("stato").textContent = errore.message; }
   finally { bottone.disabled = false; }
 }
+// Riproduce l'MP3 del turno; se il browser blocca l'autoplay resta silenzioso senza errori.
+function suona(url) {
+  if (!url) return;
+  new Audio(url).play().catch(() => {});
+}
 
 $("avvio").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -119,6 +124,7 @@ $("avvio").addEventListener("submit", (e) => {
     const avvio = await chiama("/api/session/start", base);
     sessionId = avvio.sessionId;
     domanda = avvio.questionText;
+    suona(avvio.audioUrl);
     $("avvio").hidden = true;
     $("risposta").hidden = false;
     mostra(crea("div", domanda, "bolla hr"));
@@ -131,6 +137,7 @@ $("risposta").addEventListener("submit", (e) => {
   attendi(e.submitter, "Valuto la risposta…", async () => {
     const trascrizione = $("testo").value;
     const turno = await chiama("/api/session/turn", { ...base, sessionId, domanda: domanda.slice(0, 500), trascrizione });
+    suona(turno.audioUrl);
     const voti = turno.valutazione;
     valutazioni.push(Object.fromEntries(Object.keys(METRICHE).map((k) => [k, voti[k]])));
     const scheda = crea("div", "", "carta");

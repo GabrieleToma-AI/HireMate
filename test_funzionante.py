@@ -5,7 +5,7 @@ Cosa verifica
 Gli agenti veri (Interviewer, Evaluator, Reporter, CV Parser) e il cablaggio
 delle API, senza database e senza servizi esterni: l'LLM viene simulato, ma la
 logica Python degli agenti è quella reale. Quindi il test resta **verde anche
-senza Supabase/Azure validi**: serve a dimostrare cosa funziona del backend.
+senza Supabase/ElevenLabs validi**: serve a dimostrare cosa funziona del backend.
 
 Copre, tutto via endpoint `/api/...` con `TestClient`:
 1. `/start` → l'Interviewer costruisce la domanda e il prompt giusto;

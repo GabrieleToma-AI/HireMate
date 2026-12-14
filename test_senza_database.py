@@ -9,17 +9,17 @@ HTTP (Swagger/OpenAPI), non da funzioni interne:
 1. contratto Swagger/OpenAPI e health;
 2. auth in-memory: register, login, /me, nickname duplicato;
 3. CV reale via LLM, poi /start, 6 turni e /end con i turni letti dal server;
-4. **audio Azure vero**: `audioUrl` non nullo, `visemes` non vuoti e MP3
+4. **audio ElevenLabs vero**: `audioUrl` non nullo, `visemes=[]` e MP3
    scaricabile da `/static/...` (niente fallback silenzioso);
 5. riavvio del server: utenti e turni devono sparire (è la prova che senza DB
    i dati sono volatili) e la registrazione ricomincia da zero.
 
 Prerequisiti (.env)
 -------------------
-- `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION` **reali** (TTS vero, non fallback);
+- `ELEVENLABS_API_KEY` e `ELEVENLABS_VOICE_ID` **reali** (TTS vero, non fallback);
 - `GEMINI_API_KEY` o `DEEPSEEK_API_KEY` per l'LLM;
 - `SUPABASE_URL`/`SUPABASE_KEY` **assenti o segnaposto** (questo test è senza DB);
-- `pip install -r requirements.txt` (include `azure-cognitiveservices-speech`);
+- `pip install -r requirements.txt`;
 - nessun server richiesto: lo script avvia e ferma da solo uvicorn sulla porta
   di test (default 8012).
 
@@ -30,14 +30,13 @@ Uso
 
 Codici di uscita: 0 = tutto ok, 1 = test falliti, 2 = prerequisiti mancanti.
 
-Consuma quota LLM e Azure: NON fa parte della CI.
+Consuma quota LLM e ElevenLabs: NON fa parte della CI.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import importlib.util
 import os
 import sys
 import time
@@ -111,7 +110,7 @@ def controlla_ambiente() -> tuple[list[str], list[str]]:
     mancanti: list[str] = []
     problemi: list[str] = []
 
-    for nome in ("AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION"):
+    for nome in ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"):
         valore = valore_env(nome)
         if valore in SEGNAPOSTO or valore.startswith("inserisci"):
             mancanti.append(nome)
@@ -126,12 +125,6 @@ def controlla_ambiente() -> tuple[list[str], list[str]]:
 
     if not (valore_env("GEMINI_API_KEY") or valore_env("DEEPSEEK_API_KEY")):
         mancanti.append("GEMINI_API_KEY (o DEEPSEEK_API_KEY)")
-
-    try:
-        if importlib.util.find_spec("azure.cognitiveservices.speech") is None:
-            mancanti.append("pacchetto azure-cognitiveservices-speech")
-    except ModuleNotFoundError:
-        mancanti.append("pacchetto azure-cognitiveservices-speech")
 
     return mancanti, problemi
 
@@ -238,30 +231,21 @@ async def caso_cv(client: httpx.AsyncClient, stato: dict) -> None:
     stato["cv_json"] = cv_json
 
 
-async def verifica_audio_azure(
+async def verifica_audio_elevenlabs(
     client: httpx.AsyncClient, audio_url: str | None, visemes: list, contesto: str
 ) -> None:
     verifica(
         audio_url is not None,
-        f"{contesto}: audioUrl=None -> TTS in fallback. Controlla AZURE_SPEECH_KEY/"
-        "AZURE_SPEECH_REGION nel .env e riavvia il server",
+        f"{contesto}: audioUrl=None -> TTS in fallback. Controlla ELEVENLABS_API_KEY/"
+        "ELEVENLABS_VOICE_ID nel .env e riavvia il server",
     )
     verifica(
         isinstance(audio_url, str) and audio_url.startswith("/static/"),
         f"{contesto}: audioUrl inatteso {audio_url!r}",
     )
     verifica(
-        isinstance(visemes, list) and len(visemes) > 0,
-        f"{contesto}: visemes vuoti con audio reale (voce/regione Azure?)",
-    )
-    verifica(
-        all(
-            isinstance(v, dict)
-            and isinstance(v.get("time"), int)
-            and isinstance(v.get("visemeId"), int)
-            for v in visemes
-        ),
-        f"{contesto}: formato visemes inatteso {visemes[:3]!r}",
+        isinstance(visemes, list) and visemes == [],
+        f"{contesto}: visemes deve essere [] (ElevenLabs non produce visemi)",
     )
     risposta = await client.get(audio_url)
     verifica(
@@ -289,13 +273,13 @@ async def caso_start(client: httpx.AsyncClient, stato: dict) -> None:
     )
     dati = risposta.json()
     verifica(bool(dati.get("sessionId")), "/start: sessionId vuoto")
-    await verifica_audio_azure(client, dati.get("audioUrl"), dati.get("visemes"), "/start")
+    await verifica_audio_elevenlabs(client, dati.get("audioUrl"), dati.get("visemes"), "/start")
 
     stato["sessione"] = dati
     stato["domanda"] = dati["questionText"]
     stato["cronologia"] = []
     stato["valutazioni"] = []
-    print(f"     sessione in-memory {dati['sessionId'][:12]}… con audio Azure")
+    print(f"     sessione in-memory {dati['sessionId'][:12]}… con audio ElevenLabs")
 
 
 async def caso_turni(client: httpx.AsyncClient, stato: dict) -> None:
@@ -339,7 +323,7 @@ async def caso_turni(client: httpx.AsyncClient, stato: dict) -> None:
             )
             prossima = dati.get("prossimaDomanda")
             verifica(isinstance(prossima, str) and len(prossima) > 10, f"/turn n.{numero}: prossimaDomanda mancante")
-            await verifica_audio_azure(
+            await verifica_audio_elevenlabs(
                 client, dati.get("audioUrl"), dati.get("visemes"), f"/turn n.{numero}"
             )
             stato["domanda"] = prossima
@@ -352,7 +336,7 @@ async def caso_turni(client: httpx.AsyncClient, stato: dict) -> None:
                 dati.get("prossimaDomanda") is None,
                 f"/turn n.{numero}: prossimaDomanda deve essere null",
             )
-        print(f"     turno {numero}/{TURNI_ATTESI} (audio Azure)")
+        print(f"     turno {numero}/{TURNI_ATTESI} (audio ElevenLabs)")
 
 
 async def caso_settimo(client: httpx.AsyncClient, stato: dict) -> None:
@@ -491,7 +475,7 @@ async def caso_riregistrazione(client: httpx.AsyncClient, stato: dict) -> None:
 # ---------------------------------------------------------------------------
 def leggi_argomenti() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Test end-to-end di HireMate SENZA database, via API HTTP, con TTS Azure reale."
+        description="Test end-to-end di HireMate SENZA database, via API HTTP, con TTS ElevenLabs reale."
     )
     parser.add_argument("--porta", type=int, default=8012, help="porta del server di test (default 8012)")
     parser.add_argument("--timeout", type=float, default=240.0, help="timeout per richiesta (secondi)")
@@ -505,8 +489,8 @@ async def main() -> int:
     argomenti = leggi_argomenti()
     load_dotenv(BASE_DIR / ".env")
 
-    print("🧪 TEST END-TO-END SENZA DATABASE (API HTTP + Azure TTS reale)\n")
-    print(f"Porta di test: {argomenti.porta}   (consuma quota LLM e Azure)\n")
+    print("🧪 TEST END-TO-END SENZA DATABASE (API HTTP + ElevenLabs TTS reale)\n")
+    print(f"Porta di test: {argomenti.porta}   (consuma quota LLM e ElevenLabs)\n")
 
     mancanti, problemi = controlla_ambiente()
     if mancanti or problemi:
@@ -545,8 +529,8 @@ async def main() -> int:
             print("\n📄 CV (LLM reale)")
             await esegui("PDF -> cv_json", lambda: caso_cv(client, stato))
 
-            print("\n🎤 COLLOQUIO (turni in-memory, audio Azure reale)")
-            avviata = await esegui("/start con audio Azure", lambda: caso_start(client, stato))
+            print("\n🎤 COLLOQUIO (turni in-memory, audio ElevenLabs reale)")
+            avviata = await esegui("/start con audio ElevenLabs", lambda: caso_start(client, stato))
             if avviata:
                 await esegui(
                     f"/turn x{TURNI_ATTESI} con audio e valutazioni",

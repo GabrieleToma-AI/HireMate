@@ -13,7 +13,7 @@ Verifica gli agenti reali (LLM vero, nessun mock):
 - **Reporter**    → `POST /api/session/end` (medie, overall 40/30/30, paura superata,
   sticky, prossime paure)
 
-Audio: senza Azure valido il fallback (`audioUrl=None`, `visemes=[]`) è accettato;
+Audio: senza ElevenLabs valido il fallback (`audioUrl=None`, `visemes=[]`) è accettato;
 con `--con-audio` viene richiesto l'MP3 reale.
 
 Prerequisiti del server
@@ -121,7 +121,7 @@ async def verifica_audio(
         verifica(visemes == [], f"{contesto}: fallback TTS con visemes={visemes!r}")
         if richiedi_audio:
             raise AssertionError(
-                f"{contesto}: --con-audio richiesto ma audioUrl=None (Azure non configurato)"
+                f"{contesto}: --con-audio richiesto ma audioUrl=None (ElevenLabs non configurato)"
             )
         return
     verifica(
@@ -376,7 +376,7 @@ def leggi_argomenti() -> argparse.Namespace:
     parser.add_argument(
         "--con-audio",
         action="store_true",
-        help="richiede l'audio Azure reale (di default il fallback è accettato)",
+        help="richiede l'audio ElevenLabs reale (di default il fallback è accettato)",
     )
     return parser.parse_args()
 

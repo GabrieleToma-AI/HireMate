@@ -2,7 +2,7 @@
 
 Controlla il `.env` e la raggiungibilità reale dei servizi:
 1. chiavi LLM presenti;
-2. Azure Speech: la chiave/regione producono un token valido? (endpoint ufficiale,
+2. ElevenLabs: la chiave è valida? (endpoint ufficiale `GET /v1/user`,
    nessun costo e nessuna sintesi);
 3. Supabase: URL + chiave, tipo di chiave (service/secret vs publishable/anon)
    e presenza delle 4 tabelle (`users`, `sessions`, `turns`, `fears_history`);
@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 sys.stdout.reconfigure(encoding="utf-8")
 
 BASE_DIR = Path(__file__).resolve().parent
-SEGNAPOSTO = {"", "segnaposto", "https://xxx.supabase.co", "inserisci_la_tua_chiave_azure"}
+SEGNAPOSTO = {"", "segnaposto", "https://xxx.supabase.co", "inserisci_la_tua_chiave_elevenlabs"}
 
 TABELLE = ("users", "sessions", "turns", "fears_history")
 
@@ -71,40 +71,44 @@ def controlla_llm() -> int:
     return 1
 
 
-def controlla_azure() -> int:
-    print("\n=== AZURE SPEECH (TTS) ===")
-    chiave = valore("AZURE_SPEECH_KEY")
-    regione = valore("AZURE_SPEECH_REGION")
-    voce = valore("AZURE_SPEECH_VOICE") or "it-IT-IsabellaNeural"
+def controlla_elevenlabs() -> int:
+    print("\n=== ELEVENLABS (TTS) ===")
+    chiave = valore("ELEVENLABS_API_KEY")
+    voice_id = valore("ELEVENLABS_VOICE_ID")
 
     problemi = 0
     if chiave in SEGNAPOSTO or chiave.startswith("inserisci"):
-        print("  ❌ AZURE_SPEECH_KEY mancante o segnaposto")
+        print("  ❌ ELEVENLABS_API_KEY mancante o segnaposto")
         problemi += 1
-    if not regione or regione in SEGNAPOSTO:
-        print("  ❌ AZURE_SPEECH_REGION mancante")
+    if voice_id in SEGNAPOSTO or voice_id.startswith("inserisci"):
+        print("  ❌ ELEVENLABS_VOICE_ID mancante o segnaposto")
         problemi += 1
-    print(f"  regione: {regione or '-'} | voce: {voce} | lunghezza chiave: {len(chiave)}")
     if problemi:
         return problemi
 
-    url = f"https://{regione}.api.cognitive.microsoft.com/sts/v1.0/issueToken"
+    url = "https://api.elevenlabs.io/v1/user"
     try:
-        risposta = httpx.post(url, headers={"Ocp-Apim-Subscription-Key": chiave}, timeout=15)
+        risposta = httpx.get(url, headers={"xi-api-key": chiave}, timeout=15)
         if risposta.status_code == 200:
-            print("  ✅ chiave Azure Speech valida (token ottenuto, nessuna sintesi fatta)")
+            print(f"  ✅ ElevenLabs ha risposto {risposta.status_code} (GET /v1/user, nessuna sintesi fatta)")
+            try:
+                dati = risposta.json()
+            except ValueError:
+                dati = {}
+            sottoscrizione = dati.get("subscription") if isinstance(dati, dict) else {}
+            if not isinstance(sottoscrizione, dict):
+                sottoscrizione = {}
+            usati = sottoscrizione.get("character_count")
+            limite = sottoscrizione.get("character_limit")
+            if isinstance(usati, int) and isinstance(limite, int):
+                print(f"  caratteri usati/limite: {usati}/{limite}")
             return 0
-        print(f"  ❌ Azure Speech ha risposto {risposta.status_code}: chiave non valida")
-        if risposta.status_code == 401:
-            print(
-                "     Verifica di aver preso la KEY della risorsa **Speech** nel portale\n"
-                "     (Keys and Endpoint) e che REGION sia la sua Location."
-            )
-        else:
-            print(f"     dettaglio: {risposta.text[:180]}")
+        print(f"  ❌ ElevenLabs ha risposto {risposta.status_code}")
+        if risposta.status_code in (401, 403):
+            print('     La chiave potrebbe non avere il permesso "Utente".')
         return 1
     except httpx.HTTPError as errore:
-        print(f"  ❌ errore di rete verso Azure: {type(errore).__name__}: {errore}")
+        print(f"  ❌ errore di rete verso ElevenLabs: {type(errore).__name__}")
         return 1
 
 
@@ -191,7 +195,7 @@ def main() -> int:
     print(f"Verifica ambiente HireMate — {BASE_DIR}\n")
     problemi = 0
     problemi += controlla_llm()
-    problemi += controlla_azure()
+    problemi += controlla_elevenlabs()
     problemi += controlla_supabase()
     problemi += controlla_jwt()
 

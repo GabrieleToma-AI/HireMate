@@ -18,7 +18,7 @@ Prerequisiti
 3. Server attivo: `python main.py` su http://127.0.0.1:8000.
 4. `.env` con le chiavi LLM. `SUPABASE_URL/SUPABASE_KEY/JWT_SECRET` sono
    opzionali: senza, la sezione auth viene SALTATA con un avviso.
-5. Azure TTS è opzionale: senza chiavi il contratto prevede `audioUrl=None`
+5. ElevenLabs TTS è opzionale: senza chiavi il contratto prevede `audioUrl=None`
    e `visemes=[]` (fallback atteso, non un errore).
 
 Attenzione: consuma quota LLM (circa 16 chiamate). NON fa parte della CI.
@@ -870,7 +870,7 @@ async def main() -> int:
     print("🌐 TEST GENERALE END-TO-END (via Swagger/OpenAPI) — consuma quota LLM\n")
     print(f"Server: {argomenti.base_url}")
     print(
-        "Nota: senza chiavi Azure il fallback TTS (audioUrl=None, visemes=[]) è "
+        "Nota: senza chiavi ElevenLabs il fallback TTS (audioUrl=None, visemes=[]) è "
         "considerato corretto.\n"
     )
     print("=" * 70)

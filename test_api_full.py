@@ -84,8 +84,8 @@ async def main() -> int:
                 dati.get("gesture") == "explain",
                 f"gesture inattesa: {dati.get('gesture')}",
             )
-            # TTS opzionale: senza Azure audioUrl None/visemes []; con Azure
-            # audioUrl /static/... e visemes pieni. Entrambi sono contratto valido.
+            # TTS opzionale: senza ElevenLabs audioUrl None/visemes []; con ElevenLabs
+            # audioUrl /static/... e visemes=[] restano contratto valido.
             if dati.get("audioUrl") is None:
                 verifica(dati.get("visemes") == [], "senza TTS visemes deve essere []")
             else:
@@ -94,8 +94,8 @@ async def main() -> int:
                     f"audioUrl inatteso: {dati['audioUrl']}",
                 )
                 verifica(
-                    isinstance(dati.get("visemes"), list) and dati["visemes"],
-                    "audio reale ma visemes vuoti",
+                    isinstance(dati.get("visemes"), list) and dati["visemes"] == [],
+                    "audio reale ma visemes non vuoti (ElevenLabs restituisce sempre [])",
                 )
             stato["start"] = dati
             print(f"     domanda: {dati['questionText'][:110]}...")

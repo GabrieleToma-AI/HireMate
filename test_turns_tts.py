@@ -1,9 +1,9 @@
-"""Test offline per Turni (/api/session/turn), TTS + Visemi e chiusura server-side.
+"""Test offline per Turni (/api/session/turn), TTS + visemes e chiusura server-side.
 
 Esecuzione:
     python test_turns_tts.py
 
-100% offline: usa mock per LLM e Azure Speech TTS e FakeDbClient in-memory.
+100% offline: usa mock per LLM e ElevenLabs TTS e FakeDbClient in-memory.
 """
 
 import asyncio
@@ -12,9 +12,10 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from urllib.parse import quote
 
+import httpx
 from fastapi.testclient import TestClient
 
 import agenti.tts as tts_module
@@ -56,7 +57,7 @@ def esegui(nome: str, funzione) -> None:
 # 1. Test TTS & Visemi
 # ---------------------------------------------------------------------------
 async def test_tts_fallback_senza_chiavi():
-    with patch.dict(os.environ, {"AZURE_SPEECH_KEY": "", "AZURE_SPEECH_REGION": ""}, clear=False):
+    with patch.dict(os.environ, {"ELEVENLABS_API_KEY": "", "ELEVENLABS_VOICE_ID": ""}, clear=False):
         audio_url, visemes = await tts_module.genera_audio(
             "Benvenuto al colloquio.",
             session_id="sess-no-key",
@@ -66,67 +67,48 @@ async def test_tts_fallback_senza_chiavi():
     assert visemes == []
 
 
-async def test_tts_genera_mp3_e_visemi_unity():
-    class FakeResultReason:
-        SynthesizingAudioCompleted = "completed"
-        Canceled = "canceled"
+async def test_tts_genera_mp3():
+    class FakeResponse:
+        def __init__(self, contenuto: bytes):
+            self.content = contenuto
 
-    class FakeAudioOutputConfig:
-        def __init__(self, filename: str):
-            self.filename = filename
+        def raise_for_status(self):
+            return None
 
-    class FakeSpeechConfig:
-        def __init__(self, subscription: str, region: str):
-            self.subscription = subscription
-            self.region = region
-            self.speech_synthesis_voice_name = ""
+    class FakeAsyncClient:
+        contenuto = b"FAKE_MP3_BYTES"
+        richieste: list[dict] = []
 
-        def set_speech_synthesis_output_format(self, fmt):
-            self.fmt = fmt
+        def __init__(self, timeout):
+            self.timeout = timeout
 
-    class FakeSynthesizer:
-        def __init__(self, speech_config, audio_config):
-            self.audio_config = audio_config
-            self._callbacks = []
+        async def __aenter__(self):
+            return self
 
-            class _Signal:
-                def __init__(self, parent):
-                    self._parent = parent
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
 
-                def connect(self, cb):
-                    self._parent._callbacks.append(cb)
+        async def post(self, url, params=None, headers=None, json=None):
+            FakeAsyncClient.richieste.append(
+                {"url": url, "params": params, "headers": headers, "json": json, "timeout": self.timeout}
+            )
+            return FakeResponse(FakeAsyncClient.contenuto)
 
-            self.viseme_received = _Signal(self)
-
-        def speak_text_async(self, testo: str):
-            Path(self.audio_config.filename).write_bytes(b"FAKE_MP3_BYTES")
-            for cb in self._callbacks:
-                cb(SimpleNamespace(audio_offset=0, viseme_id=0))
-                cb(SimpleNamespace(audio_offset=1_500_000, viseme_id=6))  # 150 ms
-                cb(SimpleNamespace(audio_offset=3_200_000, viseme_id=19))  # 320 ms
-
-            class _Future:
-                def get(self):
-                    return SimpleNamespace(reason=FakeResultReason.SynthesizingAudioCompleted)
-
-            return _Future()
-
-    fake_sdk = SimpleNamespace(
-        SpeechConfig=FakeSpeechConfig,
-        SpeechSynthesisOutputFormat=SimpleNamespace(Audio16Khz32KBitRateMonoMp3="mp3"),
-        ResultReason=FakeResultReason,
-        SpeechSynthesizer=FakeSynthesizer,
-        audio=SimpleNamespace(AudioOutputConfig=FakeAudioOutputConfig),
-    )
+    voice_id = "voice finta/x?y#z"
+    expected_url = "https://api.elevenlabs.io/v1/text-to-speech/" + quote(voice_id, safe="")
 
     # ignore_cleanup_errors: in ambienti con ACL restrittive (o file ancora aperti)
     # la pulizia della directory temporanea non deve far fallire il test.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
         with (
-            patch.object(tts_module, "speechsdk", fake_sdk),
+            patch.object(tts_module.httpx, "AsyncClient", FakeAsyncClient),
             patch.dict(
                 os.environ,
-                {"AZURE_SPEECH_KEY": "chiave-finta", "AZURE_SPEECH_REGION": "westeurope"},
+                {
+                    "ELEVENLABS_API_KEY": "chiave-finta",
+                    "ELEVENLABS_VOICE_ID": voice_id,
+                    "ELEVENLABS_MODEL_ID": "eleven_multilingual_v2",
+                },
                 clear=False,
             ),
         ):
@@ -137,36 +119,68 @@ async def test_tts_genera_mp3_e_visemi_unity():
                 base_dir=Path(tmp_dir),
             )
             assert audio_url == "/static/audio/sess-ok/turn-1.mp3"
-            assert visemes == [
-                {"time": 0, "visemeId": 0},
-                {"time": 150, "visemeId": 6},
-                {"time": 320, "visemeId": 19},
-            ]
+            assert visemes == []
             file_generato = Path(tmp_dir) / "sess-ok" / "turn-1.mp3"
             assert file_generato.exists()
             assert file_generato.read_bytes() == b"FAKE_MP3_BYTES"
 
+            richiesta = FakeAsyncClient.richieste[-1]
+            assert richiesta["url"] == expected_url
+            assert richiesta["params"] == {"output_format": "mp3_44100_128"}
+            assert richiesta["headers"]["xi-api-key"] == "chiave-finta"
+            assert richiesta["headers"]["Content-Type"] == "application/json"
+            assert richiesta["json"]["text"] == "Parlami di te."
+            assert richiesta["json"]["model_id"] == "eleven_multilingual_v2"
+
+            FakeAsyncClient.contenuto = b""
+            audio_url_vuoto, visemes_vuoti = await tts_module.genera_audio(
+                "Risposta vuota.",
+                session_id="sess-vuoto",
+                turn_id="turn-vuoto",
+                base_dir=Path(tmp_dir),
+            )
+            assert audio_url_vuoto is None
+            assert visemes_vuoti == []
+            file_vuoto = Path(tmp_dir) / "sess-vuoto" / "turn-vuoto.mp3"
+            assert not file_vuoto.exists()
+
 
 async def test_tts_fallback_su_eccezione():
-    with (
-        patch.dict(
-            os.environ,
-            {"AZURE_SPEECH_KEY": "chiave-finta", "AZURE_SPEECH_REGION": "westeurope"},
-            clear=False,
-        ),
-        patch.object(
-            tts_module,
-            "_sintetizza_sincrono",
-            side_effect=RuntimeError("Azure timeout / rete giù"),
-        ),
-    ):
-        audio_url, visemes = await tts_module.genera_audio(
-            "Test errore.",
-            session_id="sess-err",
-            turn_id="turn-1",
+    async def _fallisci_con_file_parziale(testo, file_mp3, chiave, voice_id, modello):
+        file_mp3.parent.mkdir(parents=True, exist_ok=True)
+        file_mp3.write_bytes(b"PARZIALE")
+        raise httpx.HTTPStatusError(
+            "messaggio con chiave-finta e testo segreto",
+            request=httpx.Request("POST", "https://api.elevenlabs.io"),
+            response=httpx.Response(401, request=httpx.Request("POST", "https://api.elevenlabs.io")),
         )
-    assert audio_url is None
-    assert visemes == []
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
+        with (
+            patch.dict(
+                os.environ,
+                {"ELEVENLABS_API_KEY": "chiave-finta", "ELEVENLABS_VOICE_ID": "voice-finta"},
+                clear=False,
+            ),
+            patch.object(tts_module, "_sintetizza", side_effect=_fallisci_con_file_parziale),
+            patch.object(tts_module.logger, "warning") as mock_warning,
+        ):
+            audio_url, visemes = await tts_module.genera_audio(
+                "Test errore segreto.",
+                session_id="sess-err",
+                turn_id="turn-1",
+                base_dir=Path(tmp_dir),
+            )
+
+        file_parziale = Path(tmp_dir) / "sess-err" / "turn-1.mp3"
+        assert audio_url is None
+        assert visemes == []
+        assert not file_parziale.exists()
+        mock_warning.assert_called_once_with("TTS fallback silenzioso attivato: errore HTTP %s", 401)
+        log_totale = repr(mock_warning.call_args)
+        assert "chiave-finta" not in log_totale
+        assert "Test errore segreto" not in log_totale
+        assert "messaggio con" not in log_totale
 
 
 # ---------------------------------------------------------------------------
@@ -483,8 +497,8 @@ def main() -> int:
     print("🎙️ TEST TURNI + TTS/VISEMI — offline, senza chiavi\n")
     print("=" * 65)
 
-    esegui("TTS fallback silenzioso senza chiavi Azure", test_tts_fallback_senza_chiavi)
-    esegui("TTS genera MP3 e visemi Unity (time ms + visemeId)", test_tts_genera_mp3_e_visemi_unity)
+    esegui("TTS fallback silenzioso senza chiavi ElevenLabs", test_tts_fallback_senza_chiavi)
+    esegui("TTS genera MP3; visemes sempre []", test_tts_genera_mp3)
     esegui("TTS fallback silenzioso su errore/timeout", test_tts_fallback_su_eccezione)
     esegui("POST /api/session/start restituisce audioUrl e visemes", test_start_con_audio_e_visemi)
     esegui("Flusso completo 6 turni + stop 7° turno + /end server-side", test_flusso_completo_6_turni_e_chiusura_server_side)

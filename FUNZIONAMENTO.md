@@ -235,7 +235,7 @@ Modelli Pydantic e due endpoint.
 - `turnId = f"turn-{uuid4().hex}"`: univoco a ogni chiamata.
 - `visemes: list = Field(default_factory=list)`: niente default mutabile condiviso tra richieste.
 - Errori: `CorsoNonValidoError` → `400`, `LLMError` → `503`, altro → `500` con log dettagliato e messaggio generico.
-- `/start` restituisce `audioUrl=None`, `visemes=[]`, `gesture="explain"`: i campi ci sono già, li riempirà la TTS.
+- `/start` chiama `agenti.tts.genera_audio`: `audioUrl=/static/audio/{session_id}/{turn_id}.mp3`, `visemes=[]`, `gesture="explain"`; con ElevenLabs `visemes` resta `[]`, in fallback `audioUrl=None`, `visemes=[]`.
 
 **Concetto:** *validazione dei dati*. FastAPI risponde `422` prima di chiamare l'LLM: si risparmiano tempo e quota.
 
@@ -251,7 +251,7 @@ Errori: `415` tipo errato, `400` file vuoto o PDF illeggibile/senza testo, `413`
 
 ### 2.11 `.env` e `.gitignore` — la sicurezza
 
-- `.env` contiene le chiavi (FreeLLMAPI, Gemini, DeepSeek); non va committato.
+- `.env` contiene le chiavi (FreeLLMAPI, Gemini, DeepSeek, ElevenLabs); non va committato. Per ElevenLabs: `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_TIMEOUT_SECONDS`.
 - `.env.example` è il modello da copiare, con segnaposto al posto delle chiavi.
 - `.gitignore` esclude `venv/`, `.env`, `__pycache__/`, `*.pyc`.
 - Le chiavi non vanno mai stampate, incollate in chat o messe in un `.md`.
@@ -526,7 +526,7 @@ Per verificare la logica e forzare casi difficili (503, timeout, JSON rotto, PDF
 Per non rompere `main` e poter fare merge/PR dopo la review. La PR #1 è stata mergiata solo a test verdi.
 
 **Cosa manca ancora?**
-L'endpoint `/turn` (Collega 2), Supabase/auth (Collega 1), TTS/visemi (Collega 2), frontend (team AR/VR). Lato Stream 3 restano CI, protezione di `main`, hardening degli input e qualità dei test. Dettaglio in [TODO.md](TODO.md).
+L'endpoint `/turn` (Collega 2), Supabase/auth (Collega 1), TTS; `visemes=[]`, frontend (team AR/VR). Lato Stream 3 restano CI, protezione di `main`, hardening degli input e qualità dei test. Dettaglio in [TODO.md](TODO.md).
 
 **Perché `python-multipart` e `pypdf`?**
 `python-multipart` serve a FastAPI per ricevere l'upload del PDF; `pypdf` a leggerne il testo.

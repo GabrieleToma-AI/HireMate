@@ -14,7 +14,7 @@ HireMate è un **simulatore di colloqui HR** per studenti degli ITS ICT del Piem
 - **Tono:** professionale, diretto, da HR vero. Non "coccoloso", non un amico.
 - **Target:** studenti junior IT, spesso ansiosi: le domande devono essere realistiche ma comprensibili.
 - **Team:** 3 AI engineer (Python/backend) + 3 AR/VR & game (frontend).
-- **Stack:** Python 3.14, FastAPI, Pydantic v2, `google-genai`, `pypdf`, OpenAI SDK compatibile per FreeLLMAPI/DeepSeek. Supabase (DB e auth) e Azure TTS (voce avatar) sono previsti ma vivono in stream di lavoro separati.
+- **Stack:** Python 3.14, FastAPI, Pydantic v2, `google-genai`, `pypdf`, OpenAI SDK compatibile per FreeLLMAPI/DeepSeek. Supabase (DB e auth) e ElevenLabs TTS (voce avatar) sono previsti ma vivono in stream di lavoro separati.
 - **Vincolo:** progetto scolastico. Deve restare **corto, completo, funzionante e spiegabile al professore**. Preferire soluzioni semplici e deterministiche a quelle eleganti.
 
 L'utente che ti parla è lo **Stream 3 / GenAI core**: proprietario di `agenti/`, `routers/`, `main.py`, test e documenti.
@@ -183,7 +183,7 @@ Regola: i primi due devono liberare il turno in fretta (l'utente è in attesa da
 - Le risposte usano camelCase per i campi "di trasporto": `turnId`, `sessionId`, `questionText`, `audioUrl`, `prossimaDomanda`, `colloquio_terminato`.
 - Le richieste e il dominio usano snake_case: `profilo_soft_skill`, `ansia_principale`, `struttura_star`, `esempi_concreti`.
 - `audioUrl` e `visemes` hanno sempre un fallback: `null` e `[]`. Il colloquio deve funzionare anche senza TTS.
-- `visemes` è `[{"time": <ms>, "visemeId": <int>}]`.
+- `visemes` è `[{"time": <ms>, "visemeId": <int>}]`; con provider ElevenLabs restituisce sempre `[]`.
 
 ### 7.3 Errori HTTP
 

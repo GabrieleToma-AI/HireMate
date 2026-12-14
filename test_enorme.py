@@ -854,7 +854,7 @@ async def main() -> int:
         mock = AsyncMock(return_value="Domanda API")
         with (
             patch("routers.sessions.genera_domanda", new=mock),
-            # Offline garantito: anche se il .env locale ha le chiavi Azure,
+            # Offline garantito: anche se il .env locale ha le chiavi ElevenLabs,
             # questi test non devono chiamare il TTS reale.
             patch(
                 "routers.sessions.genera_audio",

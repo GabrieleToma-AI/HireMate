@@ -1,82 +1,66 @@
-"""Modulo Voce (TTS + Visemi) per HireMate — Stream 2.
+"""Modulo Voce (TTS) per HireMate — Stream 2.
 
-Genera audio MP3 ed eventi visema tramite Azure Cognitive Services Speech SDK.
+Genera audio MP3 tramite ElevenLabs.
 In assenza di configurazione o in caso di errore/timeout applica un ripiego
 silenzioso (`audioUrl=None`, `visemes=[]`) senza interrompere il colloquio.
+
+I visemi non sono prodotti da ElevenLabs: `visemes` restituisce sempre `[]`.
 """
 
 import asyncio
 import logging
 import os
 from pathlib import Path
+from urllib.parse import quote
 
-try:
-    import azure.cognitiveservices.speech as speechsdk
-except ImportError:  # SDK opzionale in ambienti offline/CI senza chiavi
-    speechsdk = None  # type: ignore[assignment]
+import httpx
 
 logger = logging.getLogger(__name__)
 
 STATIC_AUDIO_DIR = Path("static") / "audio"
-DEFAULT_AZURE_VOICE = "it-IT-IsabellaNeural"
-TIMEOUT_TTS_SECONDS = float(os.getenv("AZURE_SPEECH_TIMEOUT_SECONDS", "8.0"))
-_VALORI_SEGNAPOSTO = {"", "segnaposto", "inserisci_la_tua_chiave_azure"}
+ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech"
+DEFAULT_ELEVENLABS_MODEL = "eleven_multilingual_v2"
+OUTPUT_FORMAT_MP3 = "mp3_44100_128"
+TIMEOUT_TTS_SECONDS = float(os.getenv("ELEVENLABS_TIMEOUT_SECONDS", "8.0"))
+_VALORI_SEGNAPOSTO = {"", "segnaposto", "inserisci_la_tua_chiave_elevenlabs"}
 
 
-def _configurazione_azure() -> tuple[str, str, str] | None:
-    """Restituisce (key, region, voice) se configurati in modo valido, altrimenti None."""
-    chiave = (os.getenv("AZURE_SPEECH_KEY") or "").strip()
-    regione = (os.getenv("AZURE_SPEECH_REGION") or "").strip()
-    voce = (os.getenv("AZURE_SPEECH_VOICE") or DEFAULT_AZURE_VOICE).strip() or DEFAULT_AZURE_VOICE
+def _configurazione_elevenlabs() -> tuple[str, str, str] | None:
+    """Restituisce (key, voice_id, model_id) se configurati in modo valido, altrimenti None."""
+    chiave = (os.getenv("ELEVENLABS_API_KEY") or "").strip()
+    voice_id = (os.getenv("ELEVENLABS_VOICE_ID") or "").strip()
+    modello = (os.getenv("ELEVENLABS_MODEL_ID") or DEFAULT_ELEVENLABS_MODEL).strip() or DEFAULT_ELEVENLABS_MODEL
 
-    if chiave in _VALORI_SEGNAPOSTO or regione in _VALORI_SEGNAPOSTO:
+    if chiave in _VALORI_SEGNAPOSTO or voice_id in _VALORI_SEGNAPOSTO:
         return None
-    return chiave, regione, voce
+    return chiave, voice_id, modello
 
 
-def _sintetizza_sincrono(
+async def _sintetizza(
     testo: str,
     file_mp3: Path,
     chiave: str,
-    regione: str,
-    voce: str,
-) -> list[dict]:
-    """Esegue la sintesi Azure Speech su file MP3 e cattura i visemi (ms + visemeId)."""
-    if speechsdk is None:
-        raise RuntimeError("Pacchetto azure-cognitiveservices-speech non installato.")
+    voice_id: str,
+    modello: str,
+) -> None:
+    """Esegue la sintesi ElevenLabs su file MP3."""
+    voice_url = quote(voice_id, safe="")  # evita URL strani da valori errati nel .env
+    url = f"{ELEVENLABS_TTS_URL}/{voice_url}"
 
-    speech_config = speechsdk.SpeechConfig(subscription=chiave, region=regione)
-    speech_config.speech_synthesis_voice_name = voce
-    speech_config.set_speech_synthesis_output_format(
-        speechsdk.SpeechSynthesisOutputFormat.Audio16Khz32KBitRateMonoMp3
-    )
+    async with httpx.AsyncClient(timeout=TIMEOUT_TTS_SECONDS) as client:
+        risposta = await client.post(
+            url,
+            params={"output_format": OUTPUT_FORMAT_MP3},
+            headers={"xi-api-key": chiave, "Content-Type": "application/json"},
+            json={"text": testo, "model_id": modello},
+        )
+
+    risposta.raise_for_status()
+    if not risposta.content:
+        raise RuntimeError("Risposta audio vuota da ElevenLabs.")  # nessun file MP3 vuoto
 
     file_mp3.parent.mkdir(parents=True, exist_ok=True)
-    audio_config = speechsdk.audio.AudioOutputConfig(filename=str(file_mp3))
-    synthesizer = speechsdk.SpeechSynthesizer(
-        speech_config=speech_config,
-        audio_config=audio_config,
-    )
-
-    visemi: list[dict] = []
-
-    def _on_viseme(evt) -> None:
-        # Azure fornisce audio_offset in tick da 100ns -> 1 ms = 10_000 tick
-        tempo_ms = int(getattr(evt, "audio_offset", 0) // 10_000)
-        viseme_id = int(getattr(evt, "viseme_id", 0))
-        visemi.append({"time": tempo_ms, "visemeId": viseme_id})
-
-    synthesizer.viseme_received.connect(_on_viseme)
-    risultato = synthesizer.speak_text_async(testo).get()
-
-    if risultato.reason != speechsdk.ResultReason.SynthesizingAudioCompleted:
-        dettaglio = ""
-        if risultato.reason == speechsdk.ResultReason.Canceled:
-            cancellazione = speechsdk.SpeechSynthesisCancellationDetails(risultato)
-            dettaglio = f" ({cancellazione.reason}: {cancellazione.error_details})"
-        raise RuntimeError(f"Sintesi Azure non completata: {risultato.reason}{dettaglio}")
-
-    return visemi
+    file_mp3.write_bytes(risposta.content)
 
 
 async def genera_audio(
@@ -85,40 +69,42 @@ async def genera_audio(
     turn_id: str,
     base_dir: Path | None = None,
 ) -> tuple[str | None, list[dict]]:
-    """Genera file MP3 e lista visemi per Unity.
+    """Genera file MP3 per Unity.
 
-    Restituisce `(audioUrl, visemes)`.
+    Restituisce `(audioUrl, visemes)`; `visemes` è sempre `[]`.
     In caso di chiavi mancanti, timeout o errore del servizio restituisce `(None, [])`.
     """
     testo_pulito = (testo or "").strip()
     if not testo_pulito:
         return None, []
 
-    config = _configurazione_azure()
+    config = _configurazione_elevenlabs()
     if config is None:
-        logger.info("TTS Azure non configurato: attivo ripiego silenzioso.")
+        logger.info("TTS ElevenLabs non configurato: attivo ripiego silenzioso.")
         return None, []
 
-    chiave, regione, voce = config
+    chiave, voice_id, modello = config
     root_audio = base_dir if base_dir is not None else STATIC_AUDIO_DIR
     file_mp3 = root_audio / session_id / f"{turn_id}.mp3"
 
     try:
-        visemi = await asyncio.wait_for(
-            asyncio.to_thread(
-                _sintetizza_sincrono,
+        await asyncio.wait_for(
+            _sintetizza(
                 testo_pulito,
                 file_mp3,
                 chiave,
-                regione,
-                voce,
+                voice_id,
+                modello,
             ),
             timeout=TIMEOUT_TTS_SECONDS,
         )
         audio_url = f"/static/audio/{session_id}/{turn_id}.mp3"
-        return audio_url, visemi
+        return audio_url, []
     except Exception as exc:  # noqa: BLE001 - ripiego silenzioso garantito
-        logger.warning("TTS fallback silenzioso attivato: %s", exc)
+        if isinstance(exc, httpx.HTTPStatusError):
+            logger.warning("TTS fallback silenzioso attivato: errore HTTP %s", exc.response.status_code)
+        else:
+            logger.warning("TTS fallback silenzioso attivato: %s", type(exc).__name__)
         if file_mp3.exists():
             try:
                 file_mp3.unlink()

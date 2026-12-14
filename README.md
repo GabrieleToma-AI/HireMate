@@ -7,7 +7,7 @@ Simulatore di colloqui HR per studenti degli ITS ICT del Piemonte. Lo studente s
 - **Lingua:** italiano.
 - **Target:** studenti junior IT (tono professionale e diretto).
 - **Team:** 3 AI engineer (backend Python) + 3 AR/VR & game (frontend).
-- **Stack:** Python 3.14, FastAPI, Pydantic v2, Gemini / DeepSeek / FreeLLMAPI, Supabase, Azure TTS.
+- **Stack:** Python 3.14, FastAPI, Pydantic v2, Gemini / DeepSeek / FreeLLMAPI, Supabase, ElevenLabs TTS.
 
 Questo repository contiene **solo il backend**.
 
@@ -22,12 +22,12 @@ Questo repository contiene **solo il backend**.
 | Regola "paura superata" | ✅ codice e test offline |
 | Registrazione, login, cambio paura | ✅ codice e test offline |
 | Database Supabase (senza configurazione usa la memoria) | 🟡 codice pronto, da verificare sul servizio vero |
-| Voce dell'avatar (Azure TTS + visemi) | 🟡 codice pronto, da verificare sul servizio vero |
+| Voce dell'avatar (ElevenLabs TTS; `visemes=[]`) | 🟡 codice pronto, da verificare sul servizio vero |
 | Chiavi API e verifica con i servizi reali | 🟡 da completare |
 | Frontend AR/VR | ⬜ non presente in questo repository |
 
 - Il lavoro più recente è sul branch `lavoro_ale`, **non ancora unito a `main`**.
-- Suite offline verdi quando Supabase e Azure **non** sono configurati. Con le chiavi nel `.env`, `test_enorme.py` e `test_turns_tts.py` falliscono in parte.
+- Suite offline verdi quando Supabase e ElevenLabs **non** sono configurati. Con le chiavi nel `.env`, `test_enorme.py` e `test_turns_tts.py` falliscono in parte.
 
 ---
 
@@ -42,7 +42,7 @@ Questo repository contiene **solo il backend**.
 ```
 
 ```text
-Frontend ─ HTTP/JSON ─► main.py ─► routers/ ─► agenti/ ─► modelli LLM e Azure
+Frontend ─ HTTP/JSON ─► main.py ─► routers/ ─► agenti/ ─► modelli LLM e ElevenLabs
                                       └──────► database/ (Supabase o memoria)
 ```
 
@@ -50,7 +50,7 @@ Idee chiave:
 
 - **L'IA scrive, Python decide:** punteggi e promozione sono calcoli fissi.
 - **L'IA può guastarsi:** si provano in ordine FreeLLMAPI → Gemini → DeepSeek; se falliscono tutti, risposta `503`.
-- **I servizi sono sostituibili:** senza Supabase i dati restano in memoria, senza Azure il colloquio continua senza audio.
+- **I servizi sono sostituibili:** senza Supabase i dati restano in memoria, senza ElevenLabs il colloquio continua senza audio.
 
 ---
 
@@ -145,7 +145,7 @@ Le variabili sono descritte in `.env.example`; per il database va eseguito `data
 | `python test_db.py` | database in memoria | 9 |
 | `python test_reporter.py` | regola "paura superata" | — |
 
-Per ora vanno eseguite senza chiavi Supabase e Azure attive. La CI su GitHub esegue le prime due su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
+Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHub esegue le prime due su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
 
 ---
 
@@ -168,7 +168,7 @@ Per ora vanno eseguite senza chiavi Supabase e Azure attive. La CI su GitHub ese
 
 ## 🚀 NEXT STEPS
 
-1. **Completare le chiavi API** e verificare con `verifica_ambiente.py` che modelli, Supabase e Azure rispondano.
+1. **Completare le chiavi API** e verificare con `verifica_ambiente.py` che modelli, Supabase e ElevenLabs rispondano.
 2. **Rendere i test indipendenti dal `.env`** e aggiungere alla CI le suite che mancano.
 3. **Unire `lavoro_ale` a `main`** con una pull request e test verdi.
 4. **Chiudere i punti di sicurezza:** token richiesto per salvare il CV, nessun segreto di riserva nel codice, `/end` che usa solo i dati del server.
