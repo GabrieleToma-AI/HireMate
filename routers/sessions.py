@@ -4,7 +4,7 @@ import os
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 from agenti.interviewer import genera_domanda
@@ -183,7 +183,10 @@ class TurnResponse(BaseModel):
 
 
 @router.post("/start", response_model=SessionStartResponse)
-async def start_session(request: SessionStartRequest):
+async def start_session(
+    request: SessionStartRequest,
+    authorization: str | None = Header(default=None),
+):
     """Avvia una nuova sessione, genera la prima domanda e il relativo audio/visemi."""
     try:
         domanda = await genera_domanda(
@@ -193,9 +196,17 @@ async def start_session(request: SessionStartRequest):
         )
 
         # Sessione persistita subito: /turn ha una FK su sessions(id) e /end
-        # legge i turni dal DB. user_id resta None per le sessioni anonime.
+        # legge i turni dal DB. Senza Authorization la sessione resta anonima;
+        # Authorization invalida o scaduta risponde 401.
         session_id = str(uuid4())
-        get_session_db().create_session({"id": session_id, "corso": request.corso})
+        user_id = None
+        if authorization:
+            from routers.users import _utente_auth
+
+            user_id = _utente_auth(authorization)["sub"]
+        get_session_db().create_session(
+            {"id": session_id, "corso": request.corso, "user_id": user_id}
+        )
 
         turn_id = f"turn-{uuid4().hex}"
         audio_url, visemes = await genera_audio(
@@ -218,6 +229,8 @@ async def start_session(request: SessionStartRequest):
     except LLMError as e:
         logger.warning("LLM non disponibile su /start: %s", e)
         raise HTTPException(status_code=503, detail="Servizio LLM non disponibile, riprova.") from e
+    except HTTPException:
+        raise
     except Exception as e:
         logger.exception("Errore interno su /start")
         raise HTTPException(status_code=500, detail="Errore interno del server.") from e

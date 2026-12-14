@@ -42,6 +42,10 @@ class FakeDbClient(DbClient):
         self._sessioni[record["id"]] = record
         return dict(record)
 
+    def get_session(self, session_id: str) -> dict | None:
+        sessione = self._sessioni.get(session_id)
+        return dict(sessione) if sessione is not None else None
+
     def save_turn(self, turno: dict) -> None:
         self._turni.append(dict(turno))
 

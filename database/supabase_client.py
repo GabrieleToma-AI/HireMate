@@ -45,6 +45,10 @@ class SupabaseClient(DbClient):
     def create_session(self, session: dict) -> dict:
         return self._prima(self._client.table("sessions").insert(session).execute())
 
+    def get_session(self, session_id: str) -> dict | None:
+        risultato = self._client.table("sessions").select("*").eq("id", session_id).limit(1).execute()
+        return self._prima(risultato)
+
     def save_turn(self, turno: dict) -> None:
         self._client.table("turns").insert(turno).execute()
 
