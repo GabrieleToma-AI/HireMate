@@ -104,10 +104,21 @@ async function attendi(bottone, messaggio, azione) {
   catch (errore) { $("stato").textContent = errore.message; }
   finally { bottone.disabled = false; }
 }
-// Riproduce l'MP3 del turno; se il browser blocca l'autoplay resta silenzioso senza errori.
-function suona(url) {
+// Il backend serve PCM16 mono 24 kHz senza header: il browser lo riproduce dentro un WAV creato al volo.
+async function suona(url) {
   if (!url) return;
-  new Audio(url).play().catch(() => {});
+  try {
+    const pcm = await (await fetch(url)).arrayBuffer();
+    const testa = new DataView(new ArrayBuffer(44));
+    const scrivi = (o, s) => [...s].forEach((c, i) => testa.setUint8(o + i, c.charCodeAt(0)));
+    scrivi(0, "RIFF"); testa.setUint32(4, 36 + pcm.byteLength, true); scrivi(8, "WAVE");
+    scrivi(12, "fmt "); testa.setUint32(16, 16, true); testa.setUint16(20, 1, true); testa.setUint16(22, 1, true);
+    testa.setUint32(24, 24000, true); testa.setUint32(28, 48000, true); testa.setUint16(32, 2, true); testa.setUint16(34, 16, true);
+    scrivi(36, "data"); testa.setUint32(40, pcm.byteLength, true);
+    const audio = new Audio(URL.createObjectURL(new Blob([testa.buffer, pcm], { type: "audio/wav" })));
+    audio.onended = () => URL.revokeObjectURL(audio.src);
+    audio.play().catch(() => {});
+  } catch (e) { /* autoplay bloccato o file mancante: resta silenzioso */ }
 }
 
 $("avvio").addEventListener("submit", (e) => {
