@@ -67,7 +67,7 @@ async def test_tts_fallback_senza_chiavi():
     assert visemes == []
 
 
-async def test_tts_genera_mp3():
+async def test_tts_genera_pcm():
     class FakeResponse:
         def __init__(self, contenuto: bytes):
             self.content = contenuto
@@ -76,7 +76,7 @@ async def test_tts_genera_mp3():
             return None
 
     class FakeAsyncClient:
-        contenuto = b"FAKE_MP3_BYTES"
+        contenuto = b"FAKE_PCM_BYTES"
         richieste: list[dict] = []
 
         def __init__(self, timeout):
@@ -118,15 +118,15 @@ async def test_tts_genera_mp3():
                 turn_id="turn-1",
                 base_dir=Path(tmp_dir),
             )
-            assert audio_url == "/static/audio/sess-ok/turn-1.mp3"
+            assert audio_url == "/static/audio/sess-ok/turn-1.pcm"
             assert visemes == []
-            file_generato = Path(tmp_dir) / "sess-ok" / "turn-1.mp3"
+            file_generato = Path(tmp_dir) / "sess-ok" / "turn-1.pcm"
             assert file_generato.exists()
-            assert file_generato.read_bytes() == b"FAKE_MP3_BYTES"
+            assert file_generato.read_bytes() == b"FAKE_PCM_BYTES"
 
             richiesta = FakeAsyncClient.richieste[-1]
             assert richiesta["url"] == expected_url
-            assert richiesta["params"] == {"output_format": "mp3_44100_128"}
+            assert richiesta["params"] == {"output_format": "pcm_24000"}
             assert richiesta["headers"]["xi-api-key"] == "chiave-finta"
             assert richiesta["headers"]["Content-Type"] == "application/json"
             assert richiesta["json"]["text"] == "Parlami di te."
@@ -141,14 +141,14 @@ async def test_tts_genera_mp3():
             )
             assert audio_url_vuoto is None
             assert visemes_vuoti == []
-            file_vuoto = Path(tmp_dir) / "sess-vuoto" / "turn-vuoto.mp3"
+            file_vuoto = Path(tmp_dir) / "sess-vuoto" / "turn-vuoto.pcm"
             assert not file_vuoto.exists()
 
 
 async def test_tts_fallback_su_eccezione():
-    async def _fallisci_con_file_parziale(testo, file_mp3, chiave, voice_id, modello):
-        file_mp3.parent.mkdir(parents=True, exist_ok=True)
-        file_mp3.write_bytes(b"PARZIALE")
+    async def _fallisci_con_file_parziale(testo, file_pcm, chiave, voice_id, modello):
+        file_pcm.parent.mkdir(parents=True, exist_ok=True)
+        file_pcm.write_bytes(b"PARZIALE")
         raise httpx.HTTPStatusError(
             "messaggio con chiave-finta e testo segreto",
             request=httpx.Request("POST", "https://api.elevenlabs.io"),
@@ -172,7 +172,7 @@ async def test_tts_fallback_su_eccezione():
                 base_dir=Path(tmp_dir),
             )
 
-        file_parziale = Path(tmp_dir) / "sess-err" / "turn-1.mp3"
+        file_parziale = Path(tmp_dir) / "sess-err" / "turn-1.pcm"
         assert audio_url is None
         assert visemes == []
         assert not file_parziale.exists()
@@ -194,7 +194,7 @@ def test_start_con_audio_e_visemi():
             "routers.sessions.genera_audio",
             new=AsyncMock(
                 return_value=(
-                    "/static/audio/s1/t1.mp3",
+                    "/static/audio/s1/t1.pcm",
                     [{"time": 0, "visemeId": 1}, {"time": 120, "visemeId": 4}],
                 )
             ),
@@ -207,7 +207,7 @@ def test_start_con_audio_e_visemi():
     assert res.status_code == 200
     dati = res.json()
     assert dati["questionText"] == "Prima domanda?"
-    assert dati["audioUrl"] == "/static/audio/s1/t1.mp3"
+    assert dati["audioUrl"] == "/static/audio/s1/t1.pcm"
     assert dati["visemes"] == [{"time": 0, "visemeId": 1}, {"time": 120, "visemeId": 4}]
 
 
@@ -244,7 +244,7 @@ def test_flusso_completo_6_turni_e_chiusura_server_side():
         }
 
     async def fake_tts(testo: str, session_id: str, turn_id: str, base_dir=None):
-        return f"/static/audio/{session_id}/{turn_id}.mp3", [{"time": 0, "visemeId": 2}]
+        return f"/static/audio/{session_id}/{turn_id}.pcm", [{"time": 0, "visemeId": 2}]
 
     async def fake_report_llm(*args, **kwargs):
         return {
@@ -498,7 +498,7 @@ def main() -> int:
     print("=" * 65)
 
     esegui("TTS fallback silenzioso senza chiavi ElevenLabs", test_tts_fallback_senza_chiavi)
-    esegui("TTS genera MP3; visemes sempre []", test_tts_genera_mp3)
+    esegui("TTS genera PCM; visemes sempre []", test_tts_genera_pcm)
     esegui("TTS fallback silenzioso su errore/timeout", test_tts_fallback_su_eccezione)
     esegui("POST /api/session/start restituisce audioUrl e visemes", test_start_con_audio_e_visemi)
     esegui("Flusso completo 6 turni + stop 7° turno + /end server-side", test_flusso_completo_6_turni_e_chiusura_server_side)
