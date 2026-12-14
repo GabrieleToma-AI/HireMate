@@ -52,6 +52,7 @@ La struttura file per file sta nella tabella del [README](README.md#️-struttur
 | 25/11 | Test offline `test_db.py` (9), `test_auth.py` (11) con FakeDbClient e TestClient, stile delle suite; `main.py` include il router `users`. | — |
 | 25/11 | **File creati**: `database/schema.sql`, `database/__init__.py`, `database/client.py`, `database/supabase_client.py`, `database/fake_client.py`, `routers/users.py`, `test_db.py`, `test_auth.py`. | — |
 | 25/11 | **File modificati**: `routers/cv.py` (salva `cv_json` in `users.cv_json` con `user_id` opzionale), `main.py` (include `users.router`), `.env.example` (righe SUPABASE_URL/SUPABASE_KEY/JWT_SECRET/JWT_TTL_SECONDI), `requirements.txt` (supabase/bcrypt/PyJWT), `RECAP.md`, `FUNZIONAMENTO.md`. | — |
+| 09/12 | **TTS ElevenLabs** su `feature/tts-elevenlabs`: in `agenti/tts.py`, motore TTS→ElevenLabs `httpx`; contratto `genera_audio`, `audioUrl`, `.mp3`, `(None, [])`, fallback silenzioso, pulizia file, timeout invariati; `visemes=[]`; `mp3_44100_128`; `eleven_multilingual_v2`; env `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_TIMEOUT_SECONDS`; `.env.example`, `requirements.txt`, `verifica_ambiente.py`, test e doc; tolta dipendenza TTS precedente; verdi `test_enorme` 89, `test_turns_tts` 11, `test_hardening_input` 10; niente commit. | — |
 
 ---
 

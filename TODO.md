@@ -29,7 +29,7 @@ Questo è **l'unico documento dei task** di HireMate: sostituisce `split_lavoro.
 - Supabase (tabelle, client, persistenza).
 - Auth nickname + PIN (hash bcrypt) e `PATCH /api/users/update-fear`.
 - Endpoint `POST /api/session/turn`.
-- TTS Azure + visemi, anche per la prima domanda.
+- TTS ElevenLabs + visemi, anche per la prima domanda.
 - `sessionId` propagato a `/turn` e `/end` quando esisterà il DB (oggi `/start` lo genera, gli altri lo accettano opzionale).
 - `/end` che legge valutazioni e report dal DB (oggi si fida del client).
 - Frontend (team AR/VR).
@@ -69,7 +69,7 @@ Sono le cose che rendono sicuri tutti gli altri blocchi: prima la CI, poi la pro
 - [ ] `[C1]` `database/supabase_client.py` con le funzioni CRUD.
 - [ ] `[C1]` `routers/users.py`: register/login con PIN hash bcrypt, JWT, rate limit.
 - [ ] `[C1]` `PATCH /api/users/update-fear`.
-- [ ] `[C2]` Spike TTS Azure: `genera_audio(testo) -> (audioUrl, visemes)`.
+- [ ] `[C2]` Spike TTS ElevenLabs: `genera_audio(testo, session_id, turn_id, base_dir=None) -> (audioUrl, visemes)`.
 - [ ] `[C2]` `routers/turn.py` con `/turn` e LLM mockato.
 - [ ] `[C2]` `static/audio/` + snippet `StaticFiles` da passare a Stream 3.
 - [ ] `[S3]` Modelli aggiornati a `sessionId` + test estesi (mock).
@@ -141,7 +141,7 @@ Risposta (nuova):
   "turnId": "turn-uuid",
   "questionText": "Testo della domanda",
   "audioUrl": "/static/audio/sessionId/turnId.mp3",
-  "visemes": [{"time": 0, "visemeId": 1}],
+  "visemes": [],
   "gesture": "explain"
 }
 ```
@@ -173,7 +173,7 @@ Risposta:
   "prossimaDomanda": "… oppure null",
   "colloquio_terminato": false,
   "audioUrl": "/static/audio/…mp3",
-  "visemes": [{"time": 0, "visemeId": 1}],
+  "visemes": [],
   "gesture": "explain"
 }
 ```
@@ -279,12 +279,12 @@ Il server legge dal DB valutazioni, profilo e report precedente. In transizione 
    - Salva il turno (Collega 1: `save_turn`).
    - Aggiorna la cronologia e chiama `genera_domanda(..., cronologia=...)`.
    - Dopo 6 domande: `colloquio_terminato: true`, `prossimaDomanda: null`.
-2. **TTS Azure — `agenti/tts.py`**
-   - `genera_audio(testo) -> (audioUrl, visemes)`.
-   - Variabili: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_VOICE`.
+2. **TTS ElevenLabs — `agenti/tts.py`**
+   - `genera_audio(testo, session_id, turn_id, base_dir=None) -> (audioUrl, visemes)`.
+   - Variabili: `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_TIMEOUT_SECONDS`.
    - Salva mp3 in `static/audio/{sessionId}/{turnId}.mp3`; Stream 3 monta `StaticFiles` in `main.py`.
-   - Visemi: lista `[{"time": ms, "visemeId": int}]`; conferma il formato con il team AR/VR.
-   - Se Azure non è configurato o fallisce: `audioUrl=None`, `visemes=[]`, il turno continua.
+   - `visemes`: contratto `[{"time": ms, "visemeId": int}]`, oggi sempre `[]` con ElevenLabs.
+   - Se ElevenLabs non è configurato o fallisce: `audioUrl=None`, `visemes=[]`, il turno continua.
 3. **Audio anche su `/start`**
    - Oggi `/start` restituisce `audioUrl=None`, `visemes=[]`: aggiungi la TTS della prima domanda, con lo stesso helper.
 4. **`/end` con valutazioni server-side**
@@ -294,9 +294,9 @@ Il server legge dal DB valutazioni, profilo e report precedente. In transizione 
 ### P1 — Subito dopo
 
 - [ ] Cache audio per testi ripetuti (facoltativa).
-- [ ] Test `test_turn.py` / `test_tts.py` con mock; smoke test TTS reale solo se le chiavi Azure sono presenti.
-- [ ] Documentazione `/turn`, `audioUrl`, `visemes`, variabili Azure.
-- [ ] Aggiungere `azure-cognitiveservices-speech` a `requirements.txt`; chiavi in `.env.example` (righe fornite a Stream 3).
+- [ ] Test `test_turn.py` / `test_tts.py` con mock; smoke test TTS reale solo se le chiavi ElevenLabs sono presenti.
+- [ ] Documentazione `/turn`, `audioUrl`, `visemes`, variabili ElevenLabs.
+- [ ] Smoke test TTS reale con ElevenLabs; chiavi in `.env`, modello `eleven_multilingual_v2`, `visemes=[]`.
 
 ### Dipendenze
 
@@ -310,7 +310,7 @@ Il server legge dal DB valutazioni, profilo e report precedente. In transizione 
 - [ ] Un colloquio di 6 turni funziona via API: ogni turno restituisce valutazione, prossima domanda e audio (o fallback).
 - [ ] `colloquio_terminato=true` al sesto turno.
 - [ ] I turni sono salvati nel DB; `/end` usa le valutazioni server-side.
-- [ ] Se Azure manca, il colloquio funziona comunque senza audio.
+- [ ] Se ElevenLabs manca, il colloquio funziona comunque senza audio.
 - [ ] Test verdi, nessuna chiave nei file tracciati.
 
 ---
@@ -387,7 +387,7 @@ Serve al backend sapere **cosa** il frontend si aspetta; questi punti vanno conc
 | `routers/cv.py`, `agenti/cv_parser.py` | Collega 1 | CV end-to-end; Stream 3 rivede il prompt |
 | `test_db.py`, `test_auth.py` | Collega 1 | Nuovi test |
 | `routers/turn.py` | Collega 2 | Nuovo endpoint `/turn` |
-| `agenti/tts.py`, `static/audio/` | Collega 2 | Azure TTS e visemi |
+| `agenti/tts.py`, `static/audio/` | Collega 2 | ElevenLabs TTS e visemi |
 | `test_turn.py`, `test_tts.py` | Collega 2 | Nuovi test |
 
 ---
@@ -447,7 +447,7 @@ Serve al backend sapere **cosa** il frontend si aspetta; questi punti vanno conc
 - **Contratto `sessionId`:** va congelato prima di DB e `/turn`, altrimenti si sovrascrivono.
 - **Auth:** PIN a 4 cifre → bcrypt + rate limit obbligatori; token JWT breve.
 - **Supabase:** service key solo backend; RLS da configurare; niente chiavi nel frontend.
-- **Azure:** chiavi e latenza; il turno deve funzionare anche senza audio.
+- **ElevenLabs:** chiavi e latenza; il turno deve funzionare anche senza audio.
 - **Audio:** decidere se salvare su disco (`static/`) o su storage; per il SAL va bene `static/`.
 - **Visemi:** formato da concordare con AR/VR (`time` in ms, `visemeId`).
 - **`/end`:** cambio di contratto; mantenere i campi legacy per una transizione.
