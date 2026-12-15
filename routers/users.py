@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# PIN: 4 cifre, come da TODO/README.
+# PIN: 4 cifre, come da README.
 PIN_LUNGHEZZA = 4
 
 # Rate limit su login falliti: 3 errori → blocco esponenziale (60s, 120s, ...).
@@ -39,7 +39,7 @@ _tentativi: dict[str, tuple[int, float]] = {}
 # Segreto JWT: in produzione vale l'ambiente; il default è solo dev/localhost.
 JWT_SECRET = os.getenv("JWT_SECRET", "hiremate-dev-segreto-non-in-codice")
 JWT_ALGORITMO = "HS256"
-JWT_TTL_SECONDI = int(os.getenv("JWT_TTL_SECONDI", "86400"))  # 24h, da TODO
+JWT_TTL_SECONDI = int(os.getenv("JWT_TTL_SECONDI", "86400"))  # 24h
 
 _DB_CLIENT: DbClient | None = None
 

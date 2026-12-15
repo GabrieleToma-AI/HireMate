@@ -232,7 +232,7 @@ def main() -> int:
         print(f"❌ {problemi} problema/i da correggere (dettagli sopra).")
         print("   Poi rilancia `python verifica_ambiente.py`.")
         return 1
-    print("✅ Ambiente pronto: puoi lanciare `python test_generale_con_api.py`")
+    print("✅ Ambiente pronto: puoi lanciare `python main.py`")
     return 0
 
 

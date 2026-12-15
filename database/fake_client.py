@@ -1,8 +1,7 @@
 """Finto client DB in memoria: FakeDbClient (database/fake_client.py).
 
-Per i test offline (test_db.py, test_auth.py): ha gli stessi metodi di
-DbClient, quindi i router e i test accettano lo fake al posto del client reale.
-Appoggio di test: nessuna chiave, nessuna rete, dati volatile per l'esecuzione.
+Usato quando Supabase non è configurato: ha gli stessi metodi di DbClient,
+ma i dati spariscono quando si spegne il server.
 """
 
 from datetime import datetime, timezone

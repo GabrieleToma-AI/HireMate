@@ -2,9 +2,8 @@
 
 Contiene gli utenti, le sessioni, i turni e la storia delle paure.
 Implementazioni: `SupabaseClient` (database/supabase_client.py, reale)
-e `FakeDbClient` (database/fake_client.py, per i test offline).
-Per swappare un client nei test: la classe Fake è la stessa interfaccia
-e accetta gli stessi parametri, quindi i router usano solo `DbClient`.
+e `FakeDbClient` (database/fake_client.py, in memoria, quando Supabase non è configurato).
+I due client hanno la stessa interfaccia, quindi i router usano solo `DbClient`.
 """
 
 
