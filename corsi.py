@@ -45,7 +45,7 @@ CORSI_ITS = {
     },
     "Cloud Specialist": {
         "area": "Cyber e Cloud",
-        "materie": ["Fondamenti di Cloud Computing", "Docker e Kubernetes", "Virtualizzazione", "Microsoft Azure o Google Cloud", "Linux Server"],
+        "materie": ["Fondamenti di Cloud Computing", "Docker e Kubernetes", "Virtualizzazione", "Google Cloud", "Linux Server"],
         "focus_hr": "adattabilità, gestione delle crisi, precisione"
     },
     "SOC Analyst": {

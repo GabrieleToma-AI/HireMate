@@ -39,7 +39,7 @@ Lo studente leggerà il feedback a fine sessione. Dandogli del tu.
    - Riconosci se lo studente ha avuto difficoltà (es. "Ho visto che ti sei bloccato...").
    - Dagli un'azione concreta per superare l'ansia (es. "Usa il metodo STAR per dare una struttura al pensiero").
    - Non essere troppo severo, ma nemmeno troppo permissivo. Sii un coach che vuole farlo migliorare.
-4. Scrivi una **better_answer**: una risposta ideale (60-120 parole), in prima persona, italiano parlato. Non inventare esperienze. Se mancano, usa il segnaposto [un tuo esempio reale].
+4. Scrivi una **better_answer**: una risposta ideale (60-120 parole), in prima persona, italiano parlato. Usa solo i fatti detti nella trascrizione o scritti nel CV: ogni altro dettaglio (strumenti, numeri, persone, problemi, risultati) non va inventato ma sostituito con il segnaposto [un tuo esempio reale].
 5. Sii severo con le risposte povere: se la trascrizione è vuota, incoerente, fuori tema o senza esempi concreti, assegna 1-3. Non premiare lo sforzo o la lunghezza.
 </instructions>
 

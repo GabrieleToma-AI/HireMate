@@ -90,6 +90,16 @@ def test_colloquio_completo():
     assert io["ansia_principale"] == nuova and io["cv_json"] == base["cv_json"]
 
 
+def test_senza_cv():
+    """Il CV e' facoltativo: registrazione e colloquio funzionano anche senza."""
+    _, auth = registra("avatar_senza_cv")
+    assert ok(client.get("/api/users/me", headers=auth))["cv_json"] is None
+    base = {"corso": CORSO, "profilo_soft_skill": PROFILO}
+    avvio = ok(client.post("/api/session/start", json=base, headers=auth))
+    ok(client.post("/api/session/turn", headers=auth, json=base | {
+        "sessionId": avvio["sessionId"], "domanda": avvio["questionText"], "trascrizione": "ok"}))
+
+
 def test_domanda_lunga():
     """Il gioco rimanda la domanda cosi' com'e': /turn non deve rifiutarla."""
     _, auth = registra("avatar_domanda")
