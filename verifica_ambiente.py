@@ -203,7 +203,7 @@ def controlla_jwt() -> int:
     print("\n=== AUTH (JWT) ===")
     segreto = valore("JWT_SECRET")
     if segreto in SEGNAPOSTO:
-        print("  ❌ JWT_SECRET mancante: token firmati con il default pubblico del codice")
+        print("  ❌ JWT_SECRET mancante: gli accessi scadono a ogni riavvio del server")
         return 1
     if len(segreto) < 32:
         print(f"  ⚠️  JWT_SECRET corto ({len(segreto)} caratteri): consigliati almeno 32")

@@ -1,0 +1,11 @@
+# Tutto escluso tranne il server: così le chiavi del .env non finiscono mai nell'immagine pubblica.
+*
+!requirements.txt
+!main.py
+!corsi.py
+!profilo.py
+!agenti
+!routers
+!database
+!static/colloquio.html
+**/__pycache__

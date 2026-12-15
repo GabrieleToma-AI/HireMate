@@ -9,6 +9,7 @@ Endpoint:
 
 import logging
 import os
+import secrets
 import time
 from datetime import datetime, timezone
 
@@ -36,8 +37,10 @@ DURATA_BLOCCO_MAX = 3600.0  # Secondi; spesso inutile ma sicurezza per bug
 # Stato rate limit in memoria: nickname -> (errori consecutivi, blocked_until).
 _tentativi: dict[str, tuple[int, float]] = {}
 
-# Segreto JWT: in produzione vale l'ambiente; il default è solo dev/localhost.
-JWT_SECRET = os.getenv("JWT_SECRET", "hiremate-dev-segreto-non-in-codice")
+# Senza un segreto nell'ambiente se ne crea uno a ogni avvio: un valore fisso qui sarebbe pubblico.
+JWT_SECRET = (os.getenv("JWT_SECRET") or "").strip()
+if JWT_SECRET in {"", "segnaposto"}:
+    JWT_SECRET = secrets.token_hex(32)
 JWT_ALGORITMO = "HS256"
 JWT_TTL_SECONDI = int(os.getenv("JWT_TTL_SECONDI", "86400"))  # 24h
 
