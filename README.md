@@ -21,13 +21,13 @@ Il repository contiene tutto: backend e gioco, già pronto da avviare. Istruzion
 | Colloquio: avvio, 6 turni con valutazione, report finale | ✅ codice e test offline |
 | Regola "paura superata" | ✅ codice e test offline |
 | Registrazione, login, cambio paura | ✅ codice e test offline |
-| Database Supabase (senza configurazione usa la memoria) | 🟡 codice pronto, da verificare sul servizio vero |
-| Voce dell'avatar (ElevenLabs TTS; `visemes=[]`) | 🟡 codice pronto, da verificare sul servizio vero |
-| Trascrizione del microfono (ElevenLabs STT) | 🟡 codice pronto, da verificare sul servizio vero |
-| Chiavi API e verifica con i servizi reali | 🟡 da completare |
-| Gioco Unreal con avatar 3D | ✅ collegato: colloquio completo provato con servizi finti |
+| Database Supabase (senza configurazione usa la memoria) | ✅ provato sul servizio vero: utente, CV, sessione, turni, report finale e storico delle paure |
+| Voce dell'avatar (ElevenLabs TTS; `visemes=[]`) | ✅ provata sul servizio vero |
+| Trascrizione del microfono (ElevenLabs STT) | ✅ provata sul servizio vero |
+| Chiavi API e verifica con i servizi reali | ✅ l'LLM usato è DeepSeek; FreeLLMAPI e Gemini restano in catena a scopo dimostrativo |
+| Gioco Unreal con avatar 3D | ✅ colloquio completo di 6 domande provato con i servizi veri |
 
-- Suite offline verdi quando Supabase e ElevenLabs **non** sono configurati. Con le chiavi nel `.env`, `test_enorme.py` e `test_turns_tts.py` falliscono in parte.
+- Suite offline verdi, anche con le chiavi vere nel `.env`.
 
 ---
 
@@ -158,7 +158,7 @@ Le variabili sono descritte in `.env.example`; per il database va eseguito `data
 | `python test_db.py` | database in memoria | 9 |
 | `python test_reporter.py` | regola "paura superata" | — |
 
-Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHub esegue le prime tre su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
+Non usano la rete, nemmeno con le chiavi vere nel `.env`. La CI su GitHub esegue le prime tre su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
 
 ---
 
@@ -181,9 +181,6 @@ Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHu
 
 ## 🚀 NEXT STEPS
 
-1. **Completare le chiavi API** e verificare con `verifica_ambiente.py` che modelli, Supabase e ElevenLabs rispondano.
-2. **Rendere i test indipendenti dal `.env`** e aggiungere alla CI le suite che mancano.
-3. **Chiudere i punti di sicurezza:** token richiesto per salvare il CV, nessun segreto di riserva nel codice, `/end` che usa solo i dati del server.
-4. **Completare la persistenza:** collegare le sessioni all'utente e salvare il report finale.
-5. **Provare la demo completa con le chiavi vere:** registrazione, CV, 6 turni, report, cambio paura.
-6. **Allineare gli altri documenti** (`TODO.md`, `FUNZIONAMENTO.md`, `AGENTS.md`) allo stato attuale.
+1. **Aggiungere alla CI** le suite che mancano.
+2. **Chiudere i punti di sicurezza:** token richiesto per salvare il CV, nessun segreto di riserva nel codice, `/end` che usa solo i dati del server.
+3. **Allineare gli altri documenti** (`TODO.md`, `FUNZIONAMENTO.md`, `AGENTS.md`) allo stato attuale.
