@@ -27,7 +27,7 @@ Serve solo una connessione a Internet: il server di HireMate è già online, non
    ```
 
    Il download occupa circa 5 GB. Non usare "Download ZIP" di GitHub: il gioco sarebbe incompleto.
-3. Nella cartella `HireMate` apri `gioco\UnemploymentSim.exe`. Se Windows mostra "PC protetto", scegli **Ulteriori informazioni** e poi **Esegui comunque**: il programma non è firmato.
+3. Percorso `Esplora Risorse` -> `Questo PC` -> `C:` -> `Utenti` -> `"MioUtente"` -> `HireMate` -> `gioco` -> `UnemploymentSim.exe`. Se Windows mostra "PC protetto", scegli **Ulteriori informazioni** e poi **Esegui comunque**: il programma non è firmato.
 4. Registrati con un nickname e un PIN di 4 cifre, scegli il corso e rispondi a tre domande sulle tue paure. Se vuoi, carica il CV in PDF.
 5. Rispondi alle sei domande e leggi il report.
 
