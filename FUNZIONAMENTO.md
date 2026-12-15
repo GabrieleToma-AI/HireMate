@@ -553,7 +553,7 @@ I file d'oggi: `database/schema.sql`, `database/client.py`, `database/supabase_c
 DDL versionato: tabelle `users` (nickname univoco, `pin_hash`, profilo, `cv_json`), `sessions`, `turns`, `fears_history`. Indici su `nickname`, `user_id`, `session_id`. Senza DB nessuna di queste viene usata (il sistema è legacy-completo fino a `/turn` e auth reale).
 
 ### 9.2 `database/client.py` — L'interfaccia swappabile
-Astrazione `DbClient` con 9 metodi: `find_user_by_nickname`, `create_user`, `save_user_cv`/`get_user_cv`, `create_session`, `save_turn`/`get_turns`, `update_user_fear`, `save_fear_history`. I router usano solo questa interfaccia, così si può sostituire il client reale con quello finto nei test.
+Astrazione `DbClient` con 11 metodi: `find_user_by_nickname`, `create_user`, `save_user_cv`/`get_user_cv`, `create_session`/`get_session`/`close_session`, `save_turn`/`get_turns`, `update_user_fear`, `save_fear_history`. I router usano solo questa interfaccia, così si può sostituire il client reale con quello finto nei test.
 
 ### 9.3 `database/supabase_client.py` — Il client reale
 Implementa `DbClient` con `supabase.create_client(SUPABASE_URL, SUPABASE_KEY)` e PostgREST (`.insert(...)`, `.select("*").eq("nickname", ...).limit(1)`, `.update({...}).eq("id", ...)`). Senza chiavi al momento di import fa `RuntimeError` (segreto lato server).

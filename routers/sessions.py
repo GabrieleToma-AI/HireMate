@@ -38,13 +38,10 @@ def get_session_db() -> DbClient:
     url = (os.getenv("SUPABASE_URL") or "").strip()
     key = (os.getenv("SUPABASE_KEY") or "").strip()
     if url not in _SEGNAPOSTO_DB and key not in _SEGNAPOSTO_DB:
-        try:
-            _SESSION_DB_CLIENT = SupabaseClient()
-            return _SESSION_DB_CLIENT
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Supabase non disponibile, attivo fallback in-memory: %s", exc)
-
-    _SESSION_DB_CLIENT = FakeDbClient()
+        # Se Supabase è configurato male l'errore risale: in memoria i dati andrebbero persi.
+        _SESSION_DB_CLIENT = SupabaseClient()
+    else:
+        _SESSION_DB_CLIENT = FakeDbClient()
     return _SESSION_DB_CLIENT
 
 
@@ -269,6 +266,8 @@ async def end_session(request: EndSessionRequest):
             valutazioni=valutazioni_effettive,
             report_precedente=request.report_precedente,
         )
+        if request.sessionId:
+            get_session_db().close_session(request.sessionId, report)
         return EndSessionResponse(report=report)
 
     except HTTPException:
