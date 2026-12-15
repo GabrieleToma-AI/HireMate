@@ -35,6 +35,10 @@ class DbClient:
         """Restituisce la sessione con quell'id, oppure None se non esiste."""
         raise NotImplementedError
 
+    def close_session(self, session_id: str, report: dict) -> None:
+        """Chiude la sessione: salva il report finale e l'ora di fine."""
+        raise NotImplementedError
+
     def save_turn(self, turno: dict) -> None:
         """Salva un turno della cronologia (domanda, trascrizione, voti)."""
         raise NotImplementedError

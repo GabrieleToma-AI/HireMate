@@ -5,6 +5,8 @@ DbClient, quindi i router e i test accettano lo fake al posto del client reale.
 Appoggio di test: nessuna chiave, nessuna rete, dati volatile per l'esecuzione.
 """
 
+from datetime import datetime, timezone
+
 from database.client import DbClient
 
 
@@ -46,6 +48,10 @@ class FakeDbClient(DbClient):
     def get_session(self, session_id: str) -> dict | None:
         sessione = self._sessioni.get(session_id)
         return dict(sessione) if sessione is not None else None
+
+    def close_session(self, session_id: str, report: dict) -> None:
+        if session_id in self._sessioni:  # come Supabase: un UPDATE senza righe non e' un errore
+            self._sessioni[session_id] |= {"report": report, "ended_at": datetime.now(timezone.utc).isoformat()}
 
     def save_turn(self, turno: dict) -> None:
         self._turni.append(dict(turno))

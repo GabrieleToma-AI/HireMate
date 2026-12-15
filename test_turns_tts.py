@@ -24,6 +24,8 @@ from database.fake_client import FakeDbClient
 from main import app
 from routers.sessions import DOMANDE_PER_COLLOQUIO, MAX_DOMANDA, MAX_TRASCRIZIONE
 
+# Offline anche con le chiavi vere nel .env: niente Supabase e niente voce a pagamento.
+os.environ.update(SUPABASE_URL="", SUPABASE_KEY="", ELEVENLABS_API_KEY="")
 sys.stdout.reconfigure(encoding="utf-8")
 logging.disable(logging.CRITICAL)
 
@@ -339,6 +341,11 @@ def test_flusso_completo_6_turni_e_chiusura_server_side():
         assert report["paura_superata"] is True
         assert report["metrica_paura"] == "chiarezza"
         assert len(report["prossime_paure"]) == 3
+
+        # Il report resta nel DB, sulla riga della sessione chiusa
+        salvata = fake_db.get_session(session_id)
+        assert salvata["report"] == report
+        assert salvata["ended_at"]
 
 
 def test_end_server_side_ignora_voti_gonfiati_dal_client():

@@ -7,6 +7,7 @@ Usa solo variabili d'ambiente SUPABASE_URL / SUPABASE_KEY (chiave a servizio, la
 """
 
 import os
+from datetime import datetime, timezone
 
 from supabase import create_client
 
@@ -48,6 +49,11 @@ class SupabaseClient(DbClient):
     def get_session(self, session_id: str) -> dict | None:
         risultato = self._client.table("sessions").select("*").eq("id", session_id).limit(1).execute()
         return self._prima(risultato)
+
+    def close_session(self, session_id: str, report: dict) -> None:
+        self._client.table("sessions").update(
+            {"report": report, "ended_at": datetime.now(timezone.utc).isoformat()}
+        ).eq("id", session_id).execute()
 
     def save_turn(self, turno: dict) -> None:
         self._client.table("turns").insert(turno).execute()

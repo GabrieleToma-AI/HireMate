@@ -79,9 +79,9 @@ Ecco le medie dei voti ottenuti in QUESTA sessione:
 
 <instructions>
 Genera un report di feedback professionale. Sii un coach severo ma giusto.
-1. Estrai 2 "badges" (punti di forza): etichette positive basate sulle metriche in cui ha performato meglio.
-2. Estrai 2 "improvements" (aree di miglioramento): azioni concrete per le metriche più basse.
-3. Scrivi un "final_tip": un consiglio finale (massimo 2 frasi) che tenga conto delle sue paure (ansia e timore critico).
+1. Estrai 2 "badges" (punti di forza): etichette positive basate sulle metriche in cui ha performato meglio (massimo 10 parole ciascuna).
+2. Estrai 2 "improvements" (aree di miglioramento): azioni concrete per le metriche più basse (una frase di massimo 20 parole ciascuna: il riquadro del gioco è piccolo).
+3. Scrivi un "final_tip": un consiglio finale (massimo 2 frasi e 35 parole in tutto) che tenga conto delle sue paure (ansia e timore critico).
 </instructions>
 
 <output_format>
