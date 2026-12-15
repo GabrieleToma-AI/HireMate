@@ -150,7 +150,20 @@ Backend in Python 3.14 con FastAPI, gioco in Unreal Engine 5.8, dati su Supabase
 
 Con il server acceso, la documentazione delle API è su `http://127.0.0.1:8010/docs`.
 
-Il server è pensato per l'uso locale. Non pubblicarlo su Internet così com'è: alcuni endpoint, come il salvataggio del CV, non richiedono l'accesso.
+### Mettere il server online
+
+Con un solo server online chi gioca non deve installare Python né avere chiavi: le chiavi stanno sul server, mai nel repository. Chiunque può leggere un repository pubblico, quindi una chiave caricata qui andrebbe considerata rubata.
+
+A ogni modifica di `main`, GitHub prepara l'immagine `ghcr.io/gabrieletoma-ai/hiremate`, che contiene il server senza gioco e senza `.env`. Per usarla su [Render](https://render.com/docs/deploying-an-image):
+
+1. Su GitHub rendi pubblico il pacchetto `hiremate`. Serve solo la prima volta.
+2. Su Render scegli **New > Web Service > Existing Image** e inserisci l'indirizzo dell'immagine.
+3. Scegli il piano **Free** e carica le chiavi con **Add variable > Import from .env**.
+4. Scrivi l'indirizzo ottenuto in `gioco\ServerHireMate.txt`.
+
+Il piano gratuito si spegne dopo 15 minuti senza richieste: il primo accesso successivo richiede circa un minuto.
+
+Il server accetta al massimo `LIMITE_GIORNALIERO` richieste al giorno. Nell'immagine sono 300, circa 20 colloqui. Imposta anche un tetto di spesa sui siti dei servizi a pagamento.
 
 ## Il team
 

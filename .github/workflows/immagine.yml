@@ -1,0 +1,48 @@
+name: immagine del server
+
+on:
+  push:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  immagine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMMAGINE: ghcr.io/gabrieletoma-ai/hiremate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Senza i 2,6 GB del gioco, che qui non servono.
+          sparse-checkout: |
+            /*
+            !/gioco/
+          sparse-checkout-cone-mode: false
+
+      - name: Costruisce l'immagine
+        run: docker build -t "$IMMAGINE" .
+
+      - name: Contiene solo il server, che parte e si apre
+        run: |
+          docker run --rm "$IMMAGINE" sh -c 'ls -A; test ! -e .env && test ! -e gioco'
+          docker run -d --name prova -e PORT=10000 -p 10000:10000 "$IMMAGINE"
+          curl -fsS --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:10000/api/health
+          curl -fsS -o /dev/null http://127.0.0.1:10000/static/colloquio.html
+
+      - name: Il limite giornaliero blocca le richieste in eccesso
+        run: |
+          docker rm -f prova
+          docker run -d -e PORT=10000 -e LIMITE_GIORNALIERO=1 -p 10000:10000 "$IMMAGINE"
+          curl -fsS --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:10000/api/health
+          registra() { curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10000/api/users/register; }
+          test "$(registra)" = 422
+          test "$(registra)" = 429
+
+      - name: Pubblica (solo da main)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMMAGINE"

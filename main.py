@@ -1,8 +1,10 @@
 import os
+from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
@@ -25,6 +27,35 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Sul server condiviso ogni richiesta qui sotto consuma le chiavi del gruppo. 0 = nessun limite.
+# Un colloquio completo ne usa circa 15.
+LIMITE_GIORNALIERO = int(os.getenv("LIMITE_GIORNALIERO", "0"))
+PERCORSI_LIMITATI = {
+    "/api/session/start",
+    "/api/session/transcribe",
+    "/api/session/turn",
+    "/api/session/end",
+    "/api/cv/parse",
+    "/api/users/register",
+}
+# shortcut: contatore in memoria, si azzera a ogni riavvio; spostarlo nel database se non basta.
+_uso = {"giorno": date.min, "richieste": 0}
+
+
+@app.middleware("http")
+async def limite_giornaliero(request: Request, call_next):
+    if LIMITE_GIORNALIERO and request.method == "POST" and request.url.path in PERCORSI_LIMITATI:
+        if _uso["giorno"] != date.today():
+            _uso.update(giorno=date.today(), richieste=0)
+        if _uso["richieste"] >= LIMITE_GIORNALIERO:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Limite giornaliero di HireMate raggiunto: riprova domani."},
+            )
+        _uso["richieste"] += 1
+    return await call_next(request)
+
 
 Path("static/audio").mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
