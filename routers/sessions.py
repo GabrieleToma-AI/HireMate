@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 from typing import Annotated
@@ -7,7 +6,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
-from agenti.interviewer import genera_domanda
+from agenti.cv_parser import MAX_CV_JSON, dimensione_cv
+from agenti.interviewer import MAX_DOMANDA, genera_domanda
 from agenti.llm import LLMError
 from agenti.reporter import genera_report_finale
 from agenti.tts import genera_audio
@@ -24,8 +24,6 @@ router = APIRouter()
 DOMANDE_PER_COLLOQUIO = 6
 
 MAX_TRASCRIZIONE = 2000
-MAX_DOMANDA = 500
-MAX_CV_JSON = 4096
 
 _SESSION_DB_CLIENT: DbClient | None = None
 _SEGNAPOSTO_DB = {"", "segnaposto", "https://xxx.supabase.co"}
@@ -54,7 +52,7 @@ def valida_cv_json(valore: dict | None) -> dict | None:
     """Rifiuta un cv_json oltre MAX_CV_JSON byte (UTF-8)."""
     if valore is None:
         return None
-    dimensione = len(json.dumps(valore, ensure_ascii=False).encode("utf-8"))
+    dimensione = dimensione_cv(valore)
     if dimensione > MAX_CV_JSON:
         raise ValueError(
             f"cv_json troppo grande: {dimensione} byte (massimo {MAX_CV_JSON})"

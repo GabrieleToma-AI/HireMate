@@ -4,7 +4,7 @@ A differenza di `test_funzionante.py` (che usa TestClient in-process e simula
 l'LLM), questo file parla con un **server vero** su una porta:
 
     terminale 1:  python main.py                 (oppure uvicorn su un'altra porta)
-    terminale 2:  python test_agenti_api.py --url http://127.0.0.1:8000
+    terminale 2:  python test_agenti_api.py --url http://127.0.0.1:8010
 
 Verifica gli agenti reali (LLM vero, nessun mock):
 - **CV Parser**  → `POST /api/cv/parse` (PDF → competenze/progetti)
@@ -364,8 +364,8 @@ def leggi_argomenti() -> argparse.Namespace:
     )
     parser.add_argument(
         "--url",
-        default="http://127.0.0.1:8000",
-        help="URL del server (default http://127.0.0.1:8000)",
+        default="http://127.0.0.1:8010",
+        help="URL del server (default http://127.0.0.1:8010)",
     )
     parser.add_argument(
         "--timeout",

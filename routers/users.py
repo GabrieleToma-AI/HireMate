@@ -199,6 +199,8 @@ async def update_fear(
     db = get_db_client()
     vecchia = (db.find_user_by_nickname(utente["nick"]) or {}).get("ansia_principale", "")
     aggiornato = db.update_user_fear(utente["sub"], request.nuova_paura)
+    if aggiornato is None:  # token valido ma account sparito (riavvio senza Supabase)
+        raise HTTPException(status_code=401, detail="Autenticazione richiesta.")
     db.save_fear_history({
         "user_id": utente["sub"],
         "vecchia_paura": vecchia,

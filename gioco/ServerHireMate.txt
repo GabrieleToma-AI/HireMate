@@ -1,0 +1,3 @@
+# Indirizzo del server HireMate usato dal gioco.
+# Cambia la riga qui sotto se il server usa un'altra porta o un altro indirizzo, poi riavvia il gioco.
+http://127.0.0.1:8010

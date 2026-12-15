@@ -20,7 +20,7 @@ Prerequisiti (nel `.env`, mai committare i valori reali)
 Uso
 ---
     python test_generale_con_api.py
-    python test_generale_con_api.py --porta 8010 --timeout 180
+    python test_generale_con_api.py --porta 8011 --timeout 180
 
 Codici di uscita: 0 = tutto ok, 1 = test falliti, 2 = prerequisiti mancanti.
 
@@ -561,7 +561,7 @@ def leggi_argomenti() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Test REALE E2E di HireMate con Supabase e ElevenLabs TTS veri."
     )
-    parser.add_argument("--porta", type=int, default=8010, help="porta del server di test (default 8010)")
+    parser.add_argument("--porta", type=int, default=8011, help="porta del server di test (default 8011)")
     parser.add_argument("--timeout", type=float, default=180.0, help="timeout per richiesta (secondi)")
     parser.add_argument(
         "--avvio-timeout",

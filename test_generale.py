@@ -15,7 +15,7 @@ Prerequisiti
    (i file `routers_turn.py` / `agenti_tts.py` vanno messi nei path importabili
    attesi da `main.py`: `routers/turn.py` e `agenti/tts.py`, oppure aggiorna gli
    import di `main.py` e `routers_sessions.py` di conseguenza).
-3. Server attivo: `python main.py` su http://127.0.0.1:8000.
+3. Server attivo: `python main.py` su http://127.0.0.1:8010.
 4. `.env` con le chiavi LLM. `SUPABASE_URL/SUPABASE_KEY/JWT_SECRET` sono
    opzionali: senza, la sezione auth viene SALTATA con un avviso.
 5. ElevenLabs TTS è opzionale: senza chiavi il contratto prevede `audioUrl=None`
@@ -26,7 +26,7 @@ Attenzione: consuma quota LLM (circa 16 chiamate). NON fa parte della CI.
 Uso
 ---
     python test_generale.py
-    python test_generale.py --base-url http://127.0.0.1:8000 --timeout 120
+    python test_generale.py --base-url http://127.0.0.1:8010 --timeout 120
     python test_generale.py --senza-auth
 
 Codici di uscita: 0 = tutto ok, 1 = test falliti, 2 = prerequisiti mancanti.
@@ -848,8 +848,8 @@ def leggi_argomenti() -> argparse.Namespace:
     )
     parser.add_argument(
         "--base-url",
-        default="http://127.0.0.1:8000",
-        help="URL del server (default http://127.0.0.1:8000)",
+        default="http://127.0.0.1:8010",
+        help="URL del server (default http://127.0.0.1:8010)",
     )
     parser.add_argument(
         "--timeout",

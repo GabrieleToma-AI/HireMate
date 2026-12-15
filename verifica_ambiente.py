@@ -1,8 +1,8 @@
 """Verifica rapida dell'ambiente HireMate (nessun costo LLM, nessun server).
 
 Controlla il `.env` e la raggiungibilità reale dei servizi:
-1. chiavi LLM presenti;
-2. ElevenLabs: la chiave è valida? (endpoint ufficiale `GET /v1/user`,
+1. chiavi LLM: sono valide? (`GET /models`, nessun token consumato);
+2. ElevenLabs: chiave STT presente; chiave TTS: la chiave è valida? (endpoint ufficiale `GET /v1/user`,
    nessun costo e nessuna sintesi);
 3. Supabase: URL + chiave, tipo di chiave (service/secret vs publishable/anon)
    e presenza delle 4 tabelle (`users`, `sessions`, `turns`, `fears_history`);
@@ -63,12 +63,39 @@ def tipo_chiave_supabase(chiave: str) -> tuple[str, bool]:
 
 
 def controlla_llm() -> int:
+    """Basta un provider funzionante: gli altri sono riserve."""
     print("=== LLM ===")
-    if valore("GEMINI_API_KEY") or valore("DEEPSEEK_API_KEY"):
-        print("  ✅ chiave LLM presente")
+    provider = []
+    if base := valore("FREELLMAPI_BASE_URL"):
+        provider.append(("FreeLLMAPI", base, {"Authorization": f"Bearer {valore('FREELLMAPI_API_KEY')}"}))
+    if chiave := valore("GEMINI_API_KEY"):
+        provider.append(("Gemini", "https://generativelanguage.googleapis.com/v1beta", {"x-goog-api-key": chiave}))
+    if chiave := valore("DEEPSEEK_API_KEY"):
+        base = valore("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
+        provider.append(("DeepSeek", base, {"Authorization": f"Bearer {chiave}"}))
+
+    funzionanti = 0
+    for nome, base, intestazioni in provider:
+        try:
+            stato = httpx.get(f"{base.rstrip('/')}/models", headers=intestazioni, timeout=15).status_code
+        except httpx.HTTPError as errore:
+            stato = type(errore).__name__
+        funzionanti += stato == 200
+        print(f"  {'✅' if stato == 200 else '⚠️ '} {nome}: {stato}")
+    if funzionanti:
         return 0
-    print("  ❌ manca GEMINI_API_KEY (o DEEPSEEK_API_KEY) nel .env")
+    print("  ❌ nessuna IA funzionante: il colloquio risponde 503. Serve una chiave valida nel .env")
     return 1
+
+
+def controlla_stt() -> int:
+    print("\n=== ELEVENLABS (STT, microfono del gioco) ===")
+    chiave = valore("ELEVENLABS_STT_API_KEY")
+    if chiave in SEGNAPOSTO or chiave.startswith("inserisci"):
+        print("  ❌ ELEVENLABS_STT_API_KEY mancante: il gioco non puo' trascrivere le risposte")
+        return 1
+    print("  ✅ chiave STT presente (non verificata)")
+    return 0
 
 
 def controlla_elevenlabs() -> int:
@@ -195,6 +222,7 @@ def main() -> int:
     print(f"Verifica ambiente HireMate — {BASE_DIR}\n")
     problemi = 0
     problemi += controlla_llm()
+    problemi += controlla_stt()
     problemi += controlla_elevenlabs()
     problemi += controlla_supabase()
     problemi += controlla_jwt()

@@ -53,10 +53,10 @@ class SupabaseClient(DbClient):
         self._client.table("turns").insert(turno).execute()
 
     def get_turns(self, session_id: str) -> list[dict]:
-        risultato = self._client.table("turns").select("*").eq("session_id", session_id).execute()
+        risultato = self._client.table("turns").select("*").eq("session_id", session_id).order("numero").execute()
         return [dict(t) for t in risultato.data]
 
-    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict:
+    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict | None:
         risultato = self._client.table("users").update(
             {"ansia_principale": nuova_paura}
         ).eq("id", user_id).execute()
