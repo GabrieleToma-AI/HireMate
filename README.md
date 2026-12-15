@@ -29,7 +29,8 @@ Serve solo una connessione a Internet: il server di HireMate è già online, non
    Il download occupa circa 5 GB. Non usare "Download ZIP" di GitHub: il gioco sarebbe incompleto.
 3. Percorso `Esplora Risorse` -> `Questo PC` -> `C:` -> `Utenti` -> `"MioUtente"` -> `HireMate` -> `gioco` -> `UnemploymentSim.exe`. Se Windows mostra "PC protetto", scegli **Ulteriori informazioni** e poi **Esegui comunque**: il programma non è firmato.
 4. Registrati con un nickname e un PIN di 4 cifre, scegli il corso e rispondi a tre domande sulle tue paure. Se vuoi, carica il CV in PDF.
-5. Rispondi alle sei domande e leggi il report.
+5. Scegli l'orario del colloquio: mattina, pomeriggio o sera. Cambia la luce dell'ufficio, non le domande.
+6. Rispondi alle sei domande e leggi il report.
 
 Il primo avvio del gioco può richiedere alcuni minuti, anche con la finestra ferma. Anche il server può impiegare circa un minuto a rispondere se nessuno lo usa da un po': in quel caso aspetta e riprova.
 
@@ -52,7 +53,7 @@ Apri **<https://hiremate-ocb7.onrender.com/static/colloquio.html>**. Funziona da
 | "servizio IA non disponibile" o errore 503 | Il servizio di IA o di trascrizione non risponde: riprova più tardi |
 | Errore 429 | I colloqui disponibili per oggi sono finiti: riprova domani |
 | Il gioco non si apre | Dalla cartella `HireMate` lancia `git lfs pull` |
-| Il gioco va a scatti | Abbassa la qualità in Impostazioni > Grafica |
+| Il gioco va a scatti | Abbassa la qualità in Impostazioni > Grafica. Il gioco parte limitato a 60 fotogrammi al secondo: il limite si cambia lì |
 
 Per aggiornare HireMate lancia `git pull` dalla sua cartella.
 
@@ -79,7 +80,7 @@ Backend in Python 3.14 con FastAPI, gioco in Unreal Engine 5.8, dati su Supabase
 | `database/` | Schema SQL, client Supabase e client in memoria |
 | `corsi.py`, `profilo.py` | Corsi, paure e regole |
 | `static/colloquio.html` | Pagina web |
-| `gioco/` | Gioco per Windows; `dividi_dati.py` prepara una nuova versione per GitHub |
+| `gioco/` | Gioco per Windows; `dividi_dati.py` porta qui una nuova versione |
 | `prova_senza_chiavi.py`, `verifica_ambiente.py` | Prova con servizi finti e controllo delle chiavi |
 
 Con il server acceso, la documentazione delle API è su `http://127.0.0.1:8010/docs`.
