@@ -3,7 +3,7 @@
 -- Sistema verificabile: si applica in Supabase (SQL Editor) o su PostgreSQL
 -- (>= 13, `gen_random_uuid()` integrato) con: psql -f database/schema.sql
 --
--- Colonne di users sono il mirror del TODO §3.1, non da inventare.
+-- Le colonne di users corrispondono ai campi della registrazione (routers/users.py).
 
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
