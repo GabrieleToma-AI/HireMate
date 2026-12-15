@@ -70,6 +70,8 @@ Per controllare le chiavi:
 .\venv\Scripts\python.exe verifica_ambiente.py
 ```
 
+Se non usi la voce o Supabase, puoi ignorare i loro ❌.
+
 ## Giocare sul PC
 
 1. Dalla cartella `HireMate` avvia il server e lascia aperta la finestra:
