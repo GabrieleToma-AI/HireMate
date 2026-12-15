@@ -28,14 +28,14 @@ Si fa una volta sola.
 
 ### 2. Scarica HireMate
 
-Apri **PowerShell** in una cartella fuori da OneDrive e lancia:
+Apri **PowerShell** o il **Prompt dei comandi** in una cartella fuori da OneDrive e lancia:
 
 ```powershell
 git clone https://github.com/GabrieleToma-AI/HireMate.git
 cd HireMate
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+copy .env.example .env
 ```
 
 Non usare "Download ZIP" di GitHub: il gioco sarebbe incompleto.
