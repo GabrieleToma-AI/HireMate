@@ -57,7 +57,7 @@ L'utente che ti parla è lo **Stream 3 / GenAI core**: proprietario di `agenti/`
 ## 4. Architettura
 
 ```text
-Frontend (React / Three.js)
+Gioco Unreal (gioco/, vedi gioco/LEGGIMI.txt)
       │ HTTP + JSON
 main.py  (FastAPI + CORS)
    ├── routers/cv.py        POST /api/cv/parse
@@ -172,6 +172,7 @@ Regola: i primi due devono liberare il turno in fretta (l'utente è in attesa da
 |---|---|---|
 | `POST` | `/api/cv/parse` | PDF (max 5 MB) → `{"cv_json": {...}}` |
 | `POST` | `/api/session/start` | Valida corso e profilo, genera la prima domanda e `sessionId`/`turnId` |
+| `POST` | `/api/session/transcribe` | Audio PCM16 del microfono → `{"text": "..."}` (token obbligatorio) |
 | `POST` | `/api/session/turn` | Valuta la trascrizione, aggiorna la cronologia, genera la prossima domanda (+ audio), imposta `colloquio_terminato` |
 | `POST` | `/api/session/end` | Report finale: overall, medie, paura superata, prossime paure |
 | `GET` | `/` e `/api/health` | Servizio e health check |
@@ -210,7 +211,7 @@ Regola: i primi due devono liberare il turno in fretta (l'utente è in attesa da
 
 - **Suite principale:** `test_enorme.py`. Offline, mock di ogni client di rete, nessuna quota. È la rete di sicurezza: **deve restare verde**.
 - **Modalità live:** `python test_enorme.py --live` aggiunge poche chiamate reali a Gemini Lite. Serve a dimostrare che il modello è collegato, non a provare la logica.
-- **Script di integrazione:** `test_reporter.py` (offline), `test_sistema.py`, `test_interviewer.py`, `test_int_eval.py`, `test_api_full.py` (richiede il server attivo su `:8000`). Alcuni stampano soltanto: se non hanno assert, non sono test.
+- **Script di integrazione:** `test_reporter.py` (offline), `test_sistema.py`, `test_interviewer.py`, `test_int_eval.py`, `test_api_full.py` (richiede il server attivo su `:8010`). Alcuni stampano soltanto: se non hanno assert, non sono test.
 - **Regole:** ogni nuovo client di rete va mockato **anche nei test che non lo nominano**; le asserzioni usano frammenti distintivi, mai singole lettere (`"a" in "fallito"` è sempre vero); un test che passa con un input sbagliato è peggio di un test mancante.
 - **Comandi:** vedi `README.md`. Attiva il venv prima: `.\venv\Scripts\Activate.ps1`.
 
