@@ -1,4 +1,4 @@
-"""Test live dell'API: richiede il server attivo su http://127.0.0.1:8000.
+"""Test live dell'API: richiede il server attivo su http://127.0.0.1:8010.
 
 Oggi il percorso disponibile e' `/start` una volta e `/end` due volte: prima con
 voti bassi (la paura non deve essere superata) e poi con voti alti (deve esserlo).
@@ -12,8 +12,8 @@ import httpx
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-BASE = "http://127.0.0.1:8000/api/session"
-HEALTH = "http://127.0.0.1:8000/api/health"
+BASE = "http://127.0.0.1:8010/api/session"
+HEALTH = "http://127.0.0.1:8010/api/health"
 TIMEOUT = 60.0
 
 CORSO = "GenAI Specialist"
@@ -55,7 +55,7 @@ async def main() -> int:
         try:
             salute = await client.get(HEALTH)
         except httpx.ConnectError:
-            print("❌ Server non attivo su http://127.0.0.1:8000")
+            print("❌ Server non attivo su http://127.0.0.1:8010")
             print("   Avvia `python main.py` e rilancia questo file.")
             return 1
 

@@ -1,0 +1,2 @@
+gioco/** -text -delta
+gioco/UnemploymentSim/Binaries/Win64/UnemploymentSim.exe filter=lfs diff=lfs merge=lfs

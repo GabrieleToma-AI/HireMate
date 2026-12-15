@@ -1,8 +1,11 @@
 import io
+import json
 
 from pypdf import PdfReader
 
 from agenti.llm import chiama_llm_json
+
+MAX_CV_JSON = 4096  # byte UTF-8 accettati da /session/start
 
 SYSTEM_PROMPT = """
 <role>
@@ -26,6 +29,20 @@ Rispondi solo con un JSON valido:
 """
 
 
+def dimensione_cv(cv_json: dict) -> int:
+    return len(json.dumps(cv_json, ensure_ascii=False).encode("utf-8"))
+
+
+def _riduci(cv_json: dict) -> dict:
+    """Toglie le ultime voci dalla lista piu' lunga finche' il CV rientra in MAX_CV_JSON."""
+    while dimensione_cv(cv_json) > MAX_CV_JSON:
+        voci = max((v for v in cv_json.values() if isinstance(v, list)), key=len, default=None)
+        if not voci:
+            raise ValueError("Il CV e' troppo lungo.")
+        voci.pop()
+    return cv_json
+
+
 def estrai_testo_pdf(contenuto: bytes) -> str:
     """Estrae il testo da un PDF caricato in memoria."""
     try:
@@ -42,8 +59,9 @@ async def estrai_cv_json(contenuto: bytes) -> dict:
     if not testo:
         raise ValueError("Il PDF non contiene testo estraibile.")
 
-    return await chiama_llm_json(
+    cv_json = await chiama_llm_json(
         system_prompt=SYSTEM_PROMPT,
         user_prompt=testo,
         temperature=0.2,
     )
+    return _riduci(cv_json)

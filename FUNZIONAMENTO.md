@@ -60,7 +60,7 @@ app.include_router(cv.router, prefix="/api/cv", tags=["CV"])
 
 - **CORS:** il frontend gira su un'altra origine (Vite `:5173`, Next `:3000`); senza `CORSMiddleware` il browser bloccherebbe le chiamate. Le origini arrivano da `CORS_ALLOW_ORIGINS`, separate da virgola.
 - **Endpoint di servizio:** `GET /` (messaggio di benvenuto) e `GET /api/health` (stato di engine, database, llm).
-- **Avvio:** `uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)` dentro `if __name__ == "__main__"`.
+- **Avvio:** `uvicorn.run("main:app", host="127.0.0.1", port=8010, reload=True)` dentro `if __name__ == "__main__"`.
 
 **Concetto:** *Separation of Concerns*. `main.py` monta i pezzi; non sa cosa sia una domanda di colloquio.
 

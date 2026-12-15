@@ -20,6 +20,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Senza i 2,6 GB del gioco, che i test non usano.
+          sparse-checkout: |
+            /*
+            !/gioco/Engine/
+            !/gioco/UnemploymentSim/
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v5
         with:
@@ -40,3 +47,6 @@ jobs:
 
       - name: Suite hardening input (nessuna quota)
         run: python test_hardening_input.py
+
+      - name: Contratto con il gioco Unreal (nessuna quota)
+        run: python test_avatar.py

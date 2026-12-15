@@ -30,7 +30,8 @@ class FakeDbClient(DbClient):
         return dict(record)
 
     def save_user_cv(self, user_id: str, cv_json: dict | None) -> None:
-        self._utenti[user_id]["cv_json"] = cv_json
+        if user_id in self._utenti:  # come Supabase: un UPDATE senza righe non e' un errore
+            self._utenti[user_id]["cv_json"] = cv_json
 
     def get_user_cv(self, user_id: str) -> dict | None:
         return self._utenti[user_id].get("cv_json")
@@ -52,8 +53,10 @@ class FakeDbClient(DbClient):
     def get_turns(self, session_id: str) -> list[dict]:
         return [dict(t) for t in self._turni if t.get("session_id") == session_id]
 
-    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict:
-        utente = self._utenti[user_id]
+    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict | None:
+        utente = self._utenti.get(user_id)
+        if utente is None:
+            return None
         utente["ansia_principale"] = nuova_paura
         return dict(utente)
 

@@ -1,0 +1,61 @@
+JOB INTERVIEW SIMULATOR - versione di prova per Windows (64 bit)
+
+COSA SERVE
+- Windows 10 o 11 a 64 bit, scheda video con DirectX 12, microfono.
+- Il server HireMate acceso (ramo main di GitHub).
+
+1. SCARICARE
+Clona il repository con Git o VS Code, in una cartella fuori da OneDrive: il gioco
+e' gia' qui dentro. Non usare "Download ZIP" di GitHub, il gioco sarebbe incompleto.
+Se l'exe non parte, dalla cartella HireMate lancia:  git lfs pull
+
+2. CHIAVI DEL SERVER (file .env nella cartella HireMate, come .env.example)
+- Obbligatoria: una IA tra GEMINI_API_KEY, DEEPSEEK_API_KEY o FREELLMAPI (URL e chiave).
+- Obbligatoria: ELEVENLABS_STT_API_KEY (trascrive la voce del giocatore).
+- Per la voce dell'intervistatore: ELEVENLABS_API_KEY e ELEVENLABS_VOICE_ID.
+  Senza, le domande si leggono soltanto.
+- Per conservare gli account: SUPABASE_URL e SUPABASE_KEY, con le tabelle di
+  database/schema.sql. Senza, gli account spariscono quando si spegne il server.
+- JWT_SECRET: un testo lungo a piacere, protegge gli accessi.
+
+3. AVVIARE IL SERVER
+Dalla cartella HireMate, in PowerShell:
+
+  .\venv\Scripts\python.exe main.py
+
+Senza chiavi puoi provare il gioco con risposte finte:
+
+  .\venv\Scripts\python.exe prova_senza_chiavi.py
+
+Il server usa la porta 8010, la stessa scritta in ServerHireMate.txt (accanto
+all'exe). Se cambi una delle due, cambia anche l'altra.
+
+4. GIOCARE
+Apri gioco\UnemploymentSim.exe. Se Windows mostra "PC protetto", e' perche' il
+programma non e' firmato: Ulteriori informazioni > Esegui comunque.
+Il primo avvio puo' richiedere alcuni minuti, anche con la finestra ferma:
+aspetta. Dal secondo in poi e' molto piu' rapido.
+
+COMANDI
+Spazio (tieni premuto)  parla, rilascia per inviare
+Mouse                   guardati intorno
+Rotella                 zoom
+Esc oppure P            pausa
+
+COSA PROVARE
+[ ] Registrazione, uscita e nuovo accesso
+[ ] Caricamento del CV in PDF
+[ ] Colloquio completo: domande, voce, risposte al microfono
+[ ] Report finale, poi un secondo colloquio per vedere il confronto
+[ ] Fluidita' (Impostazioni > Grafica se va a scatti)
+
+AGGIORNARE IL GIOCO
+GitHub rifiuta i file oltre 100 MB. Copia la nuova versione in questa cartella e
+lancia, prima del commit:  python gioco/dividi_dati.py
+
+SE QUALCOSA NON VA
+- "server HireMate non raggiungibile": server spento o porta diversa (punto 3).
+- "servizio IA non disponibile": manca o non funziona la chiave della IA.
+- Segnala cosa stavi facendo e allega il file di log:
+  UnemploymentSim\Saved\Logs\UnemploymentSim.log (dentro la cartella del gioco).
+  Contiene i dettagli tecnici della partita: mandalo solo al gruppo di lavoro.

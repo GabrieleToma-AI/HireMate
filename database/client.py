@@ -43,8 +43,8 @@ class DbClient:
         """Legge i turni di una sessione, in ordine di creazione."""
         raise NotImplementedError
 
-    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict:
-        """Aggiorna users.ansia_principale a `nuova_paura`. Restituisce l'utente."""
+    def update_user_fear(self, user_id: str, nuova_paura: str, session_id: str | None = None) -> dict | None:
+        """Aggiorna users.ansia_principale a `nuova_paura`. Restituisce l'utente, None se non esiste."""
         raise NotImplementedError
 
     def save_fear_history(self, riga: dict) -> None:

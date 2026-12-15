@@ -54,6 +54,8 @@ La struttura file per file sta nella tabella del [README](README.md#️-struttur
 | 25/11 | **File modificati**: `routers/cv.py` (salva `cv_json` in `users.cv_json` con `user_id` opzionale), `main.py` (include `users.router`), `.env.example` (righe SUPABASE_URL/SUPABASE_KEY/JWT_SECRET/JWT_TTL_SECONDI), `requirements.txt` (supabase/bcrypt/PyJWT), `RECAP.md`, `FUNZIONAMENTO.md`. | — |
 | 09/12 | **TTS ElevenLabs** su `feature/tts-elevenlabs`: in `agenti/tts.py`, motore TTS→ElevenLabs `httpx`; contratto `genera_audio`, `audioUrl`, `.mp3`, `(None, [])`, fallback silenzioso, pulizia file, timeout invariati; `visemes=[]`; `mp3_44100_128`; `eleven_multilingual_v2`; env `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_TIMEOUT_SECONDS`; `.env.example`, `requirements.txt`, `verifica_ambiente.py`, test e doc; tolta dipendenza TTS precedente; verdi `test_enorme` 89, `test_turns_tts` 11, `test_hardening_input` 10; niente commit. | — |
 | 14/12 | **STT ElevenLabs** su `feature/colloquio-elevenlabs`: `agenti/stt.py` (PCM16 mono -> WAV in memoria, `POST /v1/speech-to-text`, `scribe_v2`, `language_code=it`, `xi-api-key` da `ELEVENLABS_STT_API_KEY`), `routers/transcribe.py` (`POST /api/session/transcribe`, JWT, sessione posseduta, limiti 100 ms/30 s/4 MiB, 422/413/404/429/503, rate 20/min), `get_session` nei client DB, `/start` salva `user_id` e risponde 401 con Bearer invalido, `test_stt.py` 20 casi, `.env.example`; verdi 150 test; TTS invariato. | — |
+| 15/12 | **Gioco Unreal collegato al backend**: porta predefinita 8010 (quella del gioco); domanda limitata a 500 caratteri e `cv_json` a 4096 byte già in uscita, perché `/turn` e `/start` rifiutavano ciò che il backend stesso aveva prodotto; token di un account sparito → `401` invece di `500`; turni Supabase ordinati per `numero`; `verifica_ambiente.py` prova davvero le chiavi LLM. Nuovi `test_avatar.py`, `prova_senza_chiavi.py`, `gioco/`. | — |
+| 15/12 | **Gioco nel repository** (`gioco/`): GitHub rifiuta i file oltre 100 MB, quindi `gioco/dividi_dati.py` divide il file dati da 2,2 GB in 44 partizioni native di Unreal (il gioco le legge senza ricomporle) e solo l'exe da 356 MB usa Git LFS, per non esaurire la quota mensile gratuita. La CI scarica solo il codice. | — |
 
 ---
 
@@ -346,7 +348,7 @@ cd C:\Users\gabri\OneDrive\Desktop\HireMate
 python test_enorme.py          # suite offline, mock LLM
 python test_enorme.py --live   # con 3 chiamate reali
 
-python main.py                 # server su http://127.0.0.1:8000/docs
+python main.py                 # server su http://127.0.0.1:8010/docs
 
 git status
 git log --oneline -5

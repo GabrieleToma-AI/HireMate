@@ -1,4 +1,4 @@
-# 📋 HIREMATE — Backend GenAI
+# 📋 HIREMATE — Simulatore di colloqui
 
 [![CI](https://github.com/GabrieleToma-AI/HireMate/actions/workflows/test.yml/badge.svg)](https://github.com/GabrieleToma-AI/HireMate/actions/workflows/test.yml)
 
@@ -7,13 +7,13 @@ Simulatore di colloqui HR per studenti degli ITS ICT del Piemonte. Lo studente s
 - **Lingua:** italiano.
 - **Target:** studenti junior IT (tono professionale e diretto).
 - **Team:** 3 AI engineer (backend Python) + 3 AR/VR & game (frontend).
-- **Stack:** Python 3.14, FastAPI, Pydantic v2, Gemini / DeepSeek / FreeLLMAPI, Supabase, ElevenLabs TTS.
+- **Stack:** Python 3.14, FastAPI, Pydantic v2, Gemini / DeepSeek / FreeLLMAPI, Supabase, ElevenLabs (voce e trascrizione), Unreal Engine 5.8 (gioco con avatar 3D).
 
-Questo repository contiene **solo il backend**.
+Il repository contiene tutto: backend e gioco, già pronto da avviare. Istruzioni per giocare in [`gioco/LEGGIMI.txt`](gioco/LEGGIMI.txt).
 
 ---
 
-## 📊 Stato avanzamento lavori (01/12/2026)
+## 📊 Stato avanzamento lavori (15/12/2026)
 
 | Funzionalità | Stato |
 |---|---|
@@ -23,10 +23,10 @@ Questo repository contiene **solo il backend**.
 | Registrazione, login, cambio paura | ✅ codice e test offline |
 | Database Supabase (senza configurazione usa la memoria) | 🟡 codice pronto, da verificare sul servizio vero |
 | Voce dell'avatar (ElevenLabs TTS; `visemes=[]`) | 🟡 codice pronto, da verificare sul servizio vero |
+| Trascrizione del microfono (ElevenLabs STT) | 🟡 codice pronto, da verificare sul servizio vero |
 | Chiavi API e verifica con i servizi reali | 🟡 da completare |
-| Frontend AR/VR | ⬜ non presente in questo repository |
+| Gioco Unreal con avatar 3D | ✅ collegato: colloquio completo provato con servizi finti |
 
-- Il lavoro più recente è sul branch `lavoro_ale`, **non ancora unito a `main`**.
 - Suite offline verdi quando Supabase e ElevenLabs **non** sono configurati. Con le chiavi nel `.env`, `test_enorme.py` e `test_turns_tts.py` falliscono in parte.
 
 ---
@@ -42,7 +42,7 @@ Questo repository contiene **solo il backend**.
 ```
 
 ```text
-Frontend ─ HTTP/JSON ─► main.py ─► routers/ ─► agenti/ ─► modelli LLM e ElevenLabs
+Gioco Unreal ─ HTTP/JSON ─► main.py ─► routers/ ─► agenti/ ─► modelli LLM e ElevenLabs
                                       └──────► database/ (Supabase o memoria)
 ```
 
@@ -83,7 +83,7 @@ La paura è superata quando la **sua** metrica arriva in media a **7.5/10**, e r
 
 ## 🔌 API
 
-Server locale: `http://127.0.0.1:8000` — documentazione interattiva su `/docs`.
+Server locale: `http://127.0.0.1:8010` — documentazione interattiva su `/docs`.
 
 | Metodo e percorso | Riceve | Restituisce |
 |---|---|---|
@@ -95,6 +95,7 @@ Server locale: `http://127.0.0.1:8000` — documentazione interattiva su `/docs`
 | `PATCH /api/users/update-fear` | token, `nuova_paura` | paura aggiornata |
 | `POST /api/cv/parse` | PDF (max 5 MB), `user_id` facoltativo | `cv_json` |
 | `POST /api/session/start` | corso, profilo, `cv_json` | `sessionId`, prima domanda, audio |
+| `POST /api/session/transcribe` | token, `session_id`, `sample_rate`, audio PCM16 (max 30 s) | `text` |
 | `POST /api/session/turn` (`TurnRequest`) | corso, profilo, domanda, trascrizione, `sessionId` o `cronologia` | voti, suggerimento, prossima domanda, audio |
 | `POST /api/session/end` | corso, profilo, `sessionId` o `valutazioni`, `report_precedente` | report finale |
 
@@ -115,20 +116,30 @@ Server locale: `http://127.0.0.1:8000` — documentazione interattiva su `/docs`
 | `agenti/` | Intervistatore, valutatore, report, lettura CV, voce, collegamento ai modelli |
 | `database/` | Schema SQL, client Supabase e client in memoria |
 | `corsi.py`, `profilo.py` | Dati fissi e regole |
+| `gioco/` | Gioco Unreal per Windows, istruzioni e `dividi_dati.py` per pubblicarne una nuova versione |
+| `prova_senza_chiavi.py` | Backend con IA, voce e trascrizione finte, per provare il gioco senza chiavi |
 | `test_*.py` | Test |
-| `verifica_ambiente.py` | Controlla `.env` e servizi senza consumare quota LLM |
+| `verifica_ambiente.py` | Controlla che le chiavi del `.env` funzionino, senza consumare quota LLM |
 
 ---
 
 ## ⚙️ Avvio
 
+Clona fuori da OneDrive: il repository occupa circa 5,5 GB. Serve Git LFS, già incluso in Git per Windows; "Download ZIP" non basta.
+
 ```powershell
+git clone https://github.com/GabrieleToma-AI/HireMate.git
+cd HireMate
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env    # solo la prima volta, poi inserisci le chiavi
 python main.py
 ```
+
+Poi apri `gioco\UnemploymentSim.exe`. Gioco e server usano la porta `8010`.
+
+Senza chiavi API avvia `python prova_senza_chiavi.py` al posto di `main.py`: il gioco funziona dall'inizio al report, con domande, voti e trascrizioni finte.
 
 Le variabili sono descritte in `.env.example`; per il database va eseguito `database/schema.sql` su Supabase. Il file `.env` non va mai committato.
 
@@ -140,12 +151,14 @@ Le variabili sono descritte in `.env.example`; per il database va eseguito `data
 |---|---|---|
 | `python test_enorme.py` | suite principale | 89 |
 | `python test_hardening_input.py` | limiti di input | 10 |
+| `python test_avatar.py` | chiamate del gioco Unreal, nello stesso ordine | 5 |
+| `python test_stt.py` | trascrizione del microfono | 20 |
 | `python test_turns_tts.py` | turni e voce | 11 |
 | `python test_auth.py` | registrazione e accesso | 11 |
 | `python test_db.py` | database in memoria | 9 |
 | `python test_reporter.py` | regola "paura superata" | — |
 
-Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHub esegue le prime due su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
+Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHub esegue le prime tre su ogni push e pull request verso `main`. Gli altri script `test_*.py` e `python test_enorme.py --live` usano un server acceso o servizi reali.
 
 ---
 
@@ -170,9 +183,7 @@ Per ora vanno eseguite senza chiavi Supabase e ElevenLabs attive. La CI su GitHu
 
 1. **Completare le chiavi API** e verificare con `verifica_ambiente.py` che modelli, Supabase e ElevenLabs rispondano.
 2. **Rendere i test indipendenti dal `.env`** e aggiungere alla CI le suite che mancano.
-3. **Unire `lavoro_ale` a `main`** con una pull request e test verdi.
-4. **Chiudere i punti di sicurezza:** token richiesto per salvare il CV, nessun segreto di riserva nel codice, `/end` che usa solo i dati del server.
-5. **Completare la persistenza:** collegare le sessioni all'utente e salvare il report finale.
-6. **Integrare il frontend AR/VR** (domande, audio, visemi, report, promozione paura).
-7. **Provare la demo completa:** registrazione, CV, 6 turni, report, cambio paura.
-8. **Allineare gli altri documenti** (`TODO.md`, `FUNZIONAMENTO.md`, `AGENTS.md`) allo stato attuale.
+3. **Chiudere i punti di sicurezza:** token richiesto per salvare il CV, nessun segreto di riserva nel codice, `/end` che usa solo i dati del server.
+4. **Completare la persistenza:** collegare le sessioni all'utente e salvare il report finale.
+5. **Provare la demo completa con le chiavi vere:** registrazione, CV, 6 turni, report, cambio paura.
+6. **Allineare gli altri documenti** (`TODO.md`, `FUNZIONAMENTO.md`, `AGENTS.md`) allo stato attuale.
