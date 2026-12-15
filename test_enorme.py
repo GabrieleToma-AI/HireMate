@@ -59,6 +59,8 @@ from routers.sessions import (
     ValutazioneCompleta,
 )
 
+# Offline anche con le chiavi vere nel .env: niente Supabase e niente voce a pagamento.
+os.environ.update(SUPABASE_URL="", SUPABASE_KEY="", ELEVENLABS_API_KEY="")
 sys.stdout.reconfigure(encoding="utf-8")
 logging.disable(logging.CRITICAL)
 

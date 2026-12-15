@@ -24,6 +24,8 @@ from database.fake_client import FakeDbClient
 from main import app
 from routers.sessions import DOMANDE_PER_COLLOQUIO, MAX_DOMANDA, MAX_TRASCRIZIONE
 
+# Offline anche con le chiavi vere nel .env: niente Supabase e niente voce a pagamento.
+os.environ.update(SUPABASE_URL="", SUPABASE_KEY="", ELEVENLABS_API_KEY="")
 sys.stdout.reconfigure(encoding="utf-8")
 logging.disable(logging.CRITICAL)
 
