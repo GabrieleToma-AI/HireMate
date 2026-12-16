@@ -31,11 +31,15 @@ COSA PROVARE
 [ ] Caricamento del CV in PDF
 [ ] Colloquio completo: domande, voce, risposte al microfono
 [ ] Report finale, poi un secondo colloquio per vedere il confronto
+[ ] Colloquio di mattina, di pomeriggio e di sera: cambia la luce dell'ufficio
+[ ] Gesti dell'intervistatore mentre parla
 [ ] Fluidita' (Impostazioni > Grafica se va a scatti)
+    Il gioco parte limitato a 60 fotogrammi al secondo: il limite si cambia li'.
 
 AGGIORNARE IL GIOCO
-GitHub rifiuta i file oltre 100 MB. Copia la nuova versione in questa cartella e
-lancia, prima del commit:  python gioco/dividi_dati.py
+GitHub rifiuta i file oltre 100 MB. Non copiare la nuova versione a mano: dalla
+cartella HireMate lancia, con il percorso della versione estratta dallo zip:
+  python gioco/dividi_dati.py "C:\percorso\Job Interview Sim"
 
 SE QUALCOSA NON VA
 - "server HireMate non raggiungibile": controlla Internet,
