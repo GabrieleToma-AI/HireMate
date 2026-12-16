@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/GabrieleToma-AI/HireMate/actions/workflows/test.yml/badge.svg)](https://github.com/GabrieleToma-AI/HireMate/actions/workflows/test.yml)
 
+https://github.com/user-attachments/assets/c9372b21-0e61-46a3-9029-72e8cac83e16
+
 HireMate ti allena al colloquio di lavoro. Un intervistatore virtuale 3D ti fa sei domande a voce, tu rispondi al microfono e alla fine ricevi un report con voti, punti di forza e consigli.
 
 È pensato per gli studenti degli ITS ICT del Piemonte. È tutto in italiano e il CV è facoltativo.
